@@ -5,48 +5,54 @@ import { SARABUN_REGULAR } from "@/lib/fonts/sarabun-regular"
 import { SARABUN_BOLD } from "@/lib/fonts/sarabun-bold"
 
 export async function loadImageAsBase64(url: string): Promise<string | null> {
-  // Method 1: Direct fetch (works if R2 has CORS headers or same-origin)
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002"
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+
+  console.log("[loadImageAsBase64] Loading URL:", url)
+
+  // Use Go backend proxy to avoid CORS issues with R2 storage
   try {
-    const response = await fetch(url)
+    const proxyUrl = `${API_URL}/api/proxy-image?url=${encodeURIComponent(url)}`
+    console.log("[loadImageAsBase64] Trying proxy:", proxyUrl)
+    const headers: Record<string, string> = {}
+    if (token) headers["Authorization"] = `Bearer ${token}`
+    const response = await fetch(proxyUrl, { headers })
+    console.log("[loadImageAsBase64] Proxy response status:", response.status)
     if (response.ok) {
       const blob = await response.blob()
-      const result = await new Promise<string | null>((resolve) => {
+      console.log("[loadImageAsBase64] Proxy blob size:", blob.size, "type:", blob.type)
+      return await new Promise<string | null>((resolve) => {
         const reader = new FileReader()
         reader.onloadend = () => resolve(reader.result as string)
         reader.onerror = () => resolve(null)
         reader.readAsDataURL(blob)
       })
-      if (result) return result
     }
-  } catch {
-    // fetch failed, try Image approach
+  } catch (err) {
+    console.log("[loadImageAsBase64] Proxy failed:", err)
   }
 
-  // Method 2: Image element (handles different CORS scenarios)
-  return new Promise((resolve) => {
-    const timeoutId = setTimeout(() => resolve(null), 5000)
-    const img = new window.Image()
-    img.crossOrigin = "anonymous"
-    img.onload = () => {
-      clearTimeout(timeoutId)
-      try {
-        const canvas = document.createElement("canvas")
-        canvas.width = img.naturalWidth
-        canvas.height = img.naturalHeight
-        const ctx = canvas.getContext("2d")
-        if (!ctx) { resolve(null); return }
-        ctx.drawImage(img, 0, 0)
-        resolve(canvas.toDataURL("image/png"))
-      } catch {
-        resolve(null)
-      }
+  // Fallback: Direct fetch (works if CORS is configured)
+  try {
+    console.log("[loadImageAsBase64] Trying direct fetch:", url)
+    const response = await fetch(url)
+    console.log("[loadImageAsBase64] Direct response status:", response.status)
+    if (response.ok) {
+      const blob = await response.blob()
+      console.log("[loadImageAsBase64] Direct blob size:", blob.size, "type:", blob.type)
+      return await new Promise<string | null>((resolve) => {
+        const reader = new FileReader()
+        reader.onloadend = () => resolve(reader.result as string)
+        reader.onerror = () => resolve(null)
+        reader.readAsDataURL(blob)
+      })
     }
-    img.onerror = () => {
-      clearTimeout(timeoutId)
-      resolve(null)
-    }
-    img.src = url
-  })
+  } catch (err) {
+    console.log("[loadImageAsBase64] Direct fetch failed:", err)
+  }
+
+  console.log("[loadImageAsBase64] All methods failed, returning null")
+  return null
 }
 
 const DOC_TYPE_LABELS: Record<string, string> = {

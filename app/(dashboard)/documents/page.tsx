@@ -256,8 +256,10 @@ export default function DocumentsPage() {
   const handleDownloadPDF = async (doc: DocType) => {
     try {
       let logoBase64: string | null = null
+      console.log("[PDF] companyInfo logoUrl:", companyInfo?.logoUrl)
       if (companyInfo?.logoUrl) {
         logoBase64 = await loadImageAsBase64(companyInfo.logoUrl)
+        console.log("[PDF] logoBase64 loaded:", logoBase64 ? `${logoBase64.substring(0, 50)}...` : "null")
       }
       await generatePDF(doc, companyInfo, logoBase64)
       toast.success("ดาวน์โหลด PDF สำเร็จ")
