@@ -4,54 +4,63 @@ import type { Document, CompanyInfo2 } from "@/lib/api"
 import { SARABUN_REGULAR } from "@/lib/fonts/sarabun-regular"
 import { SARABUN_BOLD } from "@/lib/fonts/sarabun-bold"
 
+function resizeImageToBase64(blob: Blob, maxSize: number = 200): Promise<string | null> {
+  return new Promise((resolve) => {
+    const img = new window.Image()
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas")
+        let w = img.naturalWidth
+        let h = img.naturalHeight
+        if (w > maxSize || h > maxSize) {
+          const ratio = Math.min(maxSize / w, maxSize / h)
+          w = Math.round(w * ratio)
+          h = Math.round(h * ratio)
+        }
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext("2d")
+        if (!ctx) { resolve(null); return }
+        ctx.drawImage(img, 0, 0, w, h)
+        resolve(canvas.toDataURL("image/png"))
+      } catch {
+        resolve(null)
+      }
+    }
+    img.onerror = () => resolve(null)
+    img.src = URL.createObjectURL(blob)
+  })
+}
+
 export async function loadImageAsBase64(url: string): Promise<string | null> {
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002"
   const token = typeof window !== "undefined" ? localStorage.getItem("token") : null
 
-  console.log("[loadImageAsBase64] Loading URL:", url)
-
   // Use Go backend proxy to avoid CORS issues with R2 storage
   try {
     const proxyUrl = `${API_URL}/api/proxy-image?url=${encodeURIComponent(url)}`
-    console.log("[loadImageAsBase64] Trying proxy:", proxyUrl)
     const headers: Record<string, string> = {}
     if (token) headers["Authorization"] = `Bearer ${token}`
     const response = await fetch(proxyUrl, { headers })
-    console.log("[loadImageAsBase64] Proxy response status:", response.status)
     if (response.ok) {
       const blob = await response.blob()
-      console.log("[loadImageAsBase64] Proxy blob size:", blob.size, "type:", blob.type)
-      return await new Promise<string | null>((resolve) => {
-        const reader = new FileReader()
-        reader.onloadend = () => resolve(reader.result as string)
-        reader.onerror = () => resolve(null)
-        reader.readAsDataURL(blob)
-      })
+      return await resizeImageToBase64(blob)
     }
-  } catch (err) {
-    console.log("[loadImageAsBase64] Proxy failed:", err)
+  } catch {
+    // proxy failed
   }
 
-  // Fallback: Direct fetch (works if CORS is configured)
+  // Fallback: Direct fetch
   try {
-    console.log("[loadImageAsBase64] Trying direct fetch:", url)
     const response = await fetch(url)
-    console.log("[loadImageAsBase64] Direct response status:", response.status)
     if (response.ok) {
       const blob = await response.blob()
-      console.log("[loadImageAsBase64] Direct blob size:", blob.size, "type:", blob.type)
-      return await new Promise<string | null>((resolve) => {
-        const reader = new FileReader()
-        reader.onloadend = () => resolve(reader.result as string)
-        reader.onerror = () => resolve(null)
-        reader.readAsDataURL(blob)
-      })
+      return await resizeImageToBase64(blob)
     }
-  } catch (err) {
-    console.log("[loadImageAsBase64] Direct fetch failed:", err)
+  } catch {
+    // direct fetch failed
   }
 
-  console.log("[loadImageAsBase64] All methods failed, returning null")
   return null
 }
 
