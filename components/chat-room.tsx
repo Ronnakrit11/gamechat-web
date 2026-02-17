@@ -484,22 +484,22 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     <div className="flex h-full flex-col flex-1 min-w-0">
       {/* Header */}
       <div className="flex items-center justify-between border-b px-4 py-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           {isMobile && (
             <Button
               variant="ghost"
               size="icon"
-              className="-ml-2 h-8 w-8"
+              className="-ml-2 h-8 w-8 shrink-0"
               onClick={() => setSelectedConversation(null)}
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
           )}
-          <Avatar className="h-10 w-10">
+          <Avatar className="h-10 w-10 shrink-0">
             <AvatarImage src={conversation.customerAvatar} />
             <AvatarFallback>{getInitials(conversation.customerName)}</AvatarFallback>
           </Avatar>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             {isEditingName ? (
               <div className="flex items-center gap-1">
                 <Input
@@ -543,7 +543,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <ConversationTagSelector
             conversationId={conversation.id}
             currentTags={conversationTags}
@@ -581,7 +581,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
             <Button
               variant={paymentStatus?.paymentStatus === "paid" ? "default" : "ghost"}
               size="icon"
-              className={`h-8 w-8 ${paymentStatus?.paymentStatus === "paid" ? "bg-green-600 hover:bg-green-700 text-white" : paymentStatus?.paymentStatus === "pending" ? "bg-yellow-500 hover:bg-yellow-600 text-white" : ""}`}
+              className={`h-8 w-8 hidden sm:inline-flex ${paymentStatus?.paymentStatus === "paid" ? "bg-green-600 hover:bg-green-700 text-white" : paymentStatus?.paymentStatus === "pending" ? "bg-yellow-500 hover:bg-yellow-600 text-white" : ""}`}
               onClick={handleTogglePayment}
               disabled={isTogglingPayment}
               title={paymentStatus?.paymentStatus === "paid" ? "ซื้อแล้ว (กดเพื่อเปลี่ยน)" : "ยังไม่ซื้อ (กดเพื่อบันทึกว่าซื้อแล้ว)"}
@@ -596,7 +596,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-8 w-8 hidden sm:inline-flex"
             onClick={async () => {
               const res = await inboxApi.getCustomerInfo(conversation.id)
               if (res.data) {
@@ -613,16 +613,16 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
           <Button
             variant={showCustomerInfo ? "default" : "ghost"}
             size="icon"
-            className={`h-8 w-8 ${showCustomerInfo ? "bg-blue-600 hover:bg-blue-700 text-white" : ""}`}
+            className={`h-8 w-8 hidden sm:inline-flex ${showCustomerInfo ? "bg-blue-600 hover:bg-blue-700 text-white" : ""}`}
             onClick={() => setShowCustomerInfo(!showCustomerInfo)}
             title={showCustomerInfo ? "ปิดข้อมูลลูกค้า" : "ดูข้อมูลลูกค้า"}
           >
             <UserCircle className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8">
+          <Button variant="ghost" size="icon" className="h-8 w-8 hidden sm:inline-flex">
             <Phone className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8">
+          <Button variant="ghost" size="icon" className="h-8 w-8 hidden sm:inline-flex">
             <Video className="h-4 w-4" />
           </Button>
           <DropdownMenu>
@@ -632,6 +632,33 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {/* Mobile-only menu items */}
+              {conversation.platform === "line" && conversation.lineAccountId && (
+                <DropdownMenuItem className="sm:hidden" onClick={handleTogglePayment} disabled={isTogglingPayment}>
+                  <ShoppingCart className="h-4 w-4 mr-2" />
+                  {paymentStatus?.paymentStatus === "paid" ? "ซื้อแล้ว" : "บันทึกว่าซื้อแล้ว"}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                className="sm:hidden"
+                onClick={async () => {
+                  const res = await inboxApi.getCustomerInfo(conversation.id)
+                  if (res.data) {
+                    setCustomerInfoForDoc({ phone: res.data.phone || "", email: res.data.email || "", address: res.data.address || "" })
+                  } else {
+                    setCustomerInfoForDoc({ phone: "", email: "", address: "" })
+                  }
+                  setShowDocumentDialog(true)
+                }}
+              >
+                <FileText className="h-4 w-4 mr-2" />
+                สร้างเอกสาร
+              </DropdownMenuItem>
+              <DropdownMenuItem className="sm:hidden" onClick={() => setShowCustomerInfo(!showCustomerInfo)}>
+                <UserCircle className="h-4 w-4 mr-2" />
+                {showCustomerInfo ? "ปิดข้อมูลลูกค้า" : "ดูข้อมูลลูกค้า"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="sm:hidden" />
               <DropdownMenuItem>View Profile</DropdownMenuItem>
               <DropdownMenuItem>Mark as Resolved</DropdownMenuItem>
               <DropdownMenuItem>Assign to Agent</DropdownMenuItem>
