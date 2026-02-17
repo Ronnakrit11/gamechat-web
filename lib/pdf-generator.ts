@@ -141,8 +141,8 @@ function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null, logoBase64?: 
   pdf.setFont("Sarabun", "bold")
   const companyName = companyInfo?.companyName || "Company Name"
   const companyNameLines = pdf.splitTextToSize(companyName, leftColMaxWidth)
-  pdf.text(companyNameLines, textX, y + 6)
-  const companyNameHeight = companyNameLines.length * 5
+  pdf.text(companyNameLines, textX, y + 6, { lineHeightFactor: 1.5 })
+  const companyNameHeight = companyNameLines.length * 7
 
   pdf.setFontSize(9)
   pdf.setFont("Sarabun", "normal")
