@@ -136,17 +136,21 @@ function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null, logoBase64?: 
   }
 
   const textX = margin + logoWidth
-  pdf.setFontSize(16)
+  const leftColMaxWidth = (pageWidth / 2) - margin - logoWidth - 2
+  pdf.setFontSize(14)
   pdf.setFont("Sarabun", "bold")
   const companyName = companyInfo?.companyName || "Company Name"
-  pdf.text(companyName, textX, y + 6)
+  const companyNameLines = pdf.splitTextToSize(companyName, leftColMaxWidth)
+  pdf.text(companyNameLines, textX, y + 6)
+  const companyNameHeight = companyNameLines.length * 5
 
   pdf.setFontSize(9)
   pdf.setFont("Sarabun", "normal")
-  y += 12
+  y += 6 + companyNameHeight
   if (companyInfo?.address) {
-    pdf.text(companyInfo.address, textX, y)
-    y += 4
+    const addrLines = pdf.splitTextToSize(companyInfo.address, leftColMaxWidth)
+    pdf.text(addrLines, textX, y)
+    y += addrLines.length * 3.5
   }
   if (companyInfo?.phone) {
     pdf.text("Tel: " + companyInfo.phone, textX, y)
