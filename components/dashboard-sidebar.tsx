@@ -26,6 +26,7 @@ import {
   BrainCircuit,
   ShoppingBag,
   FileText,
+  CalendarDays,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -109,6 +110,7 @@ const navSections = [
     items: [
       { title: "Remarketing", url: "/flow-management", icon: GitBranch },
       { title: "Greeting Message", url: "/greeting-message", icon: HandMetal },
+      { title: "การจอง", url: "/bookings", icon: CalendarDays },
     ],
   },
   {

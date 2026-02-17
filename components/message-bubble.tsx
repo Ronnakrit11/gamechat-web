@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, CheckCheck, Languages, Loader2, FileText } from "lucide-react"
+import { Check, CheckCheck, Languages, Loader2, FileText, CalendarDays } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -87,6 +87,10 @@ export function MessageBubble({
   const oldDocMatchResult = !isDocMessage ? message.content?.match(/^📄\s+(.+?)\s+(\S+)\n[\s\S]*?ยอดรวม:\s+(.+?)\s+บาท[\s\S]*?(https?:\/\/\S+)/) : null
   const isOldDocMessage = !!oldDocMatchResult
 
+  // Detect booking message pattern: [BOOKING:title:date:time:status]
+  const bookingMatch = message.content?.match(/^\[BOOKING:(.+?):(.+?):(.+?):(.+?)\]$/)
+  const isBookingMessage = !!bookingMatch
+
   return (
     <div
       className={cn(
@@ -152,7 +156,31 @@ export function MessageBubble({
             onLoad={onImageLoad}
           />
         )}
-        {(isDocMessage || isOldDocMessage) ? (
+        {isBookingMessage ? (
+          <div
+            className={cn(
+              "flex items-center gap-3 rounded-xl p-3",
+              isAgent
+                ? "bg-primary-foreground/10"
+                : "bg-background/60"
+            )}
+          >
+            <div className={cn(
+              "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
+              isAgent ? "bg-green-500/20" : "bg-green-500/10"
+            )}>
+              <CalendarDays className={cn("h-5 w-5", isAgent ? "text-green-300" : "text-green-600")} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className={cn("text-sm font-medium truncate", isAgent ? "text-primary-foreground" : "text-foreground")}>
+                {bookingMatch![1]}
+              </p>
+              <p className={cn("text-xs", isAgent ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                {bookingMatch![2]} เวลา {bookingMatch![3]}
+              </p>
+            </div>
+          </div>
+        ) : (isDocMessage || isOldDocMessage) ? (
           <a
             href={isDocMessage ? docMatch![4] : oldDocMatchResult![4]}
             target="_blank"

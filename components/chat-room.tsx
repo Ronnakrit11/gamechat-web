@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Send, Paperclip, Smile, MoreVertical, Phone, Video, Loader2, ArrowLeft, Sparkles, Mic, MicOff, Languages, Bot, ShoppingCart, UserCircle, Pencil, Check, X, FileText, MessageSquare, Facebook, Store } from "lucide-react"
+import { Send, Paperclip, Smile, MoreVertical, Phone, Video, Loader2, ArrowLeft, Sparkles, Mic, MicOff, Languages, Bot, ShoppingCart, UserCircle, Pencil, Check, X, FileText, MessageSquare, Facebook, Store, CalendarDays } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -28,6 +28,7 @@ import { inboxApi, tagApi, paymentStatusApi, type Tag, type PaymentStatus, type 
 import { ConversationTagSelector } from "@/components/conversation-tag-selector"
 import { CustomerInfoPanel } from "@/components/customer-info-panel"
 import { CreateDocumentDialog } from "@/components/create-document-dialog"
+import { ChatBookingDialog } from "@/components/chat-booking-dialog"
 import { toast } from "sonner"
 import { getSocket, SocketEvents } from "@/lib/socket"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -71,6 +72,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
   const [showCustomerInfo, setShowCustomerInfo] = React.useState(false)
   const [showDocumentDialog, setShowDocumentDialog] = React.useState(false)
   const [customerInfoForDoc, setCustomerInfoForDoc] = React.useState<{phone: string; email: string; address: string}>({phone: "", email: "", address: ""})
+  const [showBookingDialog, setShowBookingDialog] = React.useState(false)
   const [showProfileDialog, setShowProfileDialog] = React.useState(false)
   const [profileCustomerInfo, setProfileCustomerInfo] = React.useState<CustomerInfo | null>(null)
   const [isLoadingProfile, setIsLoadingProfile] = React.useState(false)
@@ -658,6 +660,15 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
             <FileText className="h-4 w-4" />
           </Button>
           <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 hidden sm:inline-flex"
+            onClick={() => setShowBookingDialog(true)}
+            title="การจอง"
+          >
+            <CalendarDays className="h-4 w-4" />
+          </Button>
+          <Button
             variant={showCustomerInfo ? "default" : "ghost"}
             size="icon"
             className={`h-8 w-8 hidden sm:inline-flex ${showCustomerInfo ? "bg-blue-600 hover:bg-blue-700 text-white" : ""}`}
@@ -700,6 +711,10 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
               >
                 <FileText className="h-4 w-4 mr-2" />
                 สร้างเอกสาร
+              </DropdownMenuItem>
+              <DropdownMenuItem className="sm:hidden" onClick={() => setShowBookingDialog(true)}>
+                <CalendarDays className="h-4 w-4 mr-2" />
+                การจอง
               </DropdownMenuItem>
               <DropdownMenuItem className="sm:hidden" onClick={() => setShowCustomerInfo(!showCustomerInfo)}>
                 <UserCircle className="h-4 w-4 mr-2" />
@@ -1053,6 +1068,29 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
           status: "sent",
         }
         setMessages((prev) => [...prev, tempMessage])
+      }}
+    />
+
+    {/* Chat Booking Dialog */}
+    <ChatBookingDialog
+      open={showBookingDialog}
+      onOpenChange={setShowBookingDialog}
+      conversationId={conversation.id}
+      customerName={conversation.customName || conversation.customerName}
+      platform={conversation.platform}
+      channelName={conversation.lineAccountName || conversation.facebookPageName || conversation.whatsappAccountName || conversation.telegramAccountName || ""}
+      onBookingCreated={(content) => {
+        const tempMessage: Message = {
+          id: "temp-" + Date.now(),
+          conversationId: conversation.id,
+          content,
+          sender: "agent",
+          timestamp: new Date(),
+          status: "sent",
+        }
+        setMessages((prev) => [...prev, tempMessage])
+        // Send via API
+        inboxApi.sendMessage(conversation.id, content, conversation.platform)
       }}
     />
     </div>

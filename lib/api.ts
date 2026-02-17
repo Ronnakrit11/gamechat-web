@@ -1279,6 +1279,79 @@ export const documentApi = {
     request<void>(`/api/documents/${id}`, { method: "DELETE" }),
 }
 
+// ---- Booking & Google Calendar ----
+
+export interface Booking {
+  id: string
+  tenantId: string
+  conversationId?: string
+  googleEventId?: string
+  title: string
+  description: string
+  customerName: string
+  customerPhone: string
+  startTime: string
+  endTime: string
+  channelType: string
+  channelName: string
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CalendarEvent {
+  id: string
+  title: string
+  description: string
+  startTime: string
+  endTime: string
+  isBooking: boolean
+  status: string
+}
+
+export interface FreeSlot {
+  startTime: string
+  endTime: string
+}
+
+export const googleApi = {
+  getAuthURL: () => request<{ url: string }>("/api/google/auth-url"),
+  getStatus: () => request<{ connected: boolean; googleEmail?: string; connectedAt?: string }>("/api/google/status"),
+  disconnect: () => request<{ success: boolean }>("/api/google/disconnect", { method: "DELETE" }),
+}
+
+export const bookingApi = {
+  list: (start?: string, end?: string) => {
+    const params = new URLSearchParams()
+    if (start) params.set("start", start)
+    if (end) params.set("end", end)
+    return request<{ bookings: Booking[] }>(`/api/bookings?${params.toString()}`)
+  },
+
+  create: (data: {
+    title: string
+    description?: string
+    customerName?: string
+    customerPhone?: string
+    startTime: string
+    endTime: string
+    channelType?: string
+    channelName?: string
+    conversationId?: string
+  }) => request<Booking>("/api/bookings", { method: "POST", body: data }),
+
+  get: (id: string) => request<Booking>(`/api/bookings/${id}`),
+
+  cancel: (id: string) =>
+    request<{ success: boolean }>(`/api/bookings/${id}/cancel`, { method: "PUT" }),
+
+  getCalendarEvents: (start: string, end: string) =>
+    request<{ events: CalendarEvent[] }>(`/api/bookings/calendar-events?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`),
+
+  getFreeSlots: (date: string) =>
+    request<{ slots: FreeSlot[] }>(`/api/bookings/free-slots?date=${date}`),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -1297,4 +1370,6 @@ export default {
   product: productApi,
   companyInfo: companyInfoApi,
   document: documentApi,
+  booking: bookingApi,
+  google: googleApi,
 }
