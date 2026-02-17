@@ -29,7 +29,18 @@ function formatDate(dateStr: string): string {
   })
 }
 
+export async function generatePDFBlob(doc: Document, companyInfo: CompanyInfo2 | null): Promise<Blob> {
+  const pdf = await buildPDF(doc, companyInfo)
+  return pdf.output("blob")
+}
+
 export async function generatePDF(doc: Document, companyInfo: CompanyInfo2 | null) {
+  const pdf = await buildPDF(doc, companyInfo)
+  const fileName = `${doc.documentNumber}.pdf`
+  pdf.save(fileName)
+}
+
+async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promise<jsPDF> {
   const pdf = new jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -239,7 +250,5 @@ export async function generatePDF(doc: Document, companyInfo: CompanyInfo2 | nul
     { align: "center" }
   )
 
-  // Save
-  const fileName = `${doc.documentNumber}.pdf`
-  pdf.save(fileName)
+  return pdf
 }

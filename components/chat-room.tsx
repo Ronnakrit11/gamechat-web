@@ -841,6 +841,8 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
       customerPhone={customerInfoForDoc.phone}
       customerEmail={customerInfoForDoc.email}
       customerAddress={customerInfoForDoc.address}
+      conversationId={conversation.id}
+      platform={conversation.platform}
     />
     </div>
   )

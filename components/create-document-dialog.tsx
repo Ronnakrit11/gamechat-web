@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Plus, Trash2, FileText } from "lucide-react"
+import { Plus, Trash2, FileText, Send, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -26,9 +26,13 @@ import { toast } from "sonner"
 import {
   documentApi,
   productApi,
+  companyInfoApi,
+  inboxApi,
   type DocumentItem,
   type Product,
+  type Document as DocType,
 } from "@/lib/api"
+import { generatePDFBlob } from "@/lib/pdf-generator"
 
 interface CreateDocumentDialogProps {
   open: boolean
@@ -37,6 +41,8 @@ interface CreateDocumentDialogProps {
   customerPhone?: string
   customerEmail?: string
   customerAddress?: string
+  conversationId?: string
+  platform?: string
   onCreated?: () => void
 }
 
@@ -47,10 +53,13 @@ export function CreateDocumentDialog({
   customerPhone = "",
   customerEmail = "",
   customerAddress = "",
+  conversationId,
+  platform,
   onCreated,
 }: CreateDocumentDialogProps) {
   const [products, setProducts] = React.useState<Product[]>([])
   const [isSaving, setIsSaving] = React.useState(false)
+  const [isSendingToChat, setIsSendingToChat] = React.useState(false)
 
   const [formData, setFormData] = React.useState<{
     documentType: "quotation" | "invoice" | "receipt"
@@ -155,17 +164,15 @@ export function CreateDocumentDialog({
     }).format(price)
   }
 
-  const handleSave = async () => {
+  const createDocument = async () => {
     if (!formData.customerName) {
       toast.error("กรุณากรอกชื่อลูกค้า")
-      return
+      return null
     }
     if (formData.items.length === 0) {
       toast.error("กรุณาเพิ่มสินค้าอย่างน้อย 1 รายการ")
-      return
+      return null
     }
-
-    setIsSaving(true)
 
     const response = await documentApi.create({
       documentType: formData.documentType,
@@ -183,13 +190,92 @@ export function CreateDocumentDialog({
 
     if (response.error) {
       toast.error("สร้างเอกสารไม่สำเร็จ: " + response.error)
-    } else {
-      toast.success("สร้างเอกสารสำเร็จ: " + (response.data?.documentNumber || ""))
+      return null
+    }
+
+    return response.data as DocType
+  }
+
+  const handleSave = async () => {
+    setIsSaving(true)
+    const doc = await createDocument()
+    if (doc) {
+      toast.success("สร้างเอกสารสำเร็จ: " + doc.documentNumber)
       onOpenChange(false)
       onCreated?.()
     }
-
     setIsSaving(false)
+  }
+
+  const handleSaveAndSend = async () => {
+    if (!conversationId || !platform) {
+      toast.error("ไม่สามารถส่งในแชทได้ (ไม่พบ conversation)")
+      return
+    }
+
+    setIsSendingToChat(true)
+    const toastId = toast.loading("กำลังสร้างเอกสารและส่ง PDF...")
+
+    try {
+      // 1. Create document
+      const doc = await createDocument()
+      if (!doc) {
+        toast.dismiss(toastId)
+        setIsSendingToChat(false)
+        return
+      }
+
+      // 2. Fetch company info for PDF
+      const companyRes = await companyInfoApi.get()
+      const companyInfo = companyRes.data || null
+
+      // 3. Generate PDF blob
+      const pdfBlob = await generatePDFBlob(doc, companyInfo)
+
+      // 4. Upload PDF to server
+      const pdfFile = new File([pdfBlob], `${doc.documentNumber}.pdf`, { type: "application/pdf" })
+      const uploadFormData = new FormData()
+      uploadFormData.append("file", pdfFile)
+
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002"
+      const uploadRes = await fetch(`${API_URL}/api/upload`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+        body: uploadFormData,
+      })
+
+      if (!uploadRes.ok) {
+        throw new Error("อัพโหลด PDF ไม่สำเร็จ")
+      }
+
+      const uploadData = await uploadRes.json()
+      const pdfUrl = uploadData.url
+
+      // 5. Send PDF URL as message in chat
+      const docTypeLabels: Record<string, string> = {
+        quotation: "ใบเสนอราคา",
+        invoice: "ใบเรียกเก็บเงิน",
+        receipt: "ใบเสร็จรับเงิน",
+      }
+      const label = docTypeLabels[doc.documentType] || doc.documentType
+      const msgContent = `📄 ${label} ${doc.documentNumber}\nยอดรวม: ${formatPrice(doc.total)} บาท\n\n${pdfUrl}`
+
+      const sendRes = await inboxApi.sendMessage(conversationId, msgContent, platform)
+      if (sendRes.error) {
+        throw new Error("ส่งข้อความไม่สำเร็จ: " + sendRes.error)
+      }
+
+      toast.success("สร้างเอกสารและส่งให้ลูกค้าในแชทเรียบร้อย", { id: toastId })
+      onOpenChange(false)
+      onCreated?.()
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "เกิดข้อผิดพลาด"
+      toast.error(message, { id: toastId })
+    }
+
+    setIsSendingToChat(false)
   }
 
   return (
@@ -403,13 +489,26 @@ export function CreateDocumentDialog({
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="flex-col sm:flex-row gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             ยกเลิก
           </Button>
-          <Button onClick={handleSave} disabled={isSaving}>
-            {isSaving ? "กำลังสร้าง..." : "สร้างเอกสาร"}
+          <Button onClick={handleSave} disabled={isSaving || isSendingToChat}>
+            {isSaving ? (
+              <><Loader2 className="h-4 w-4 animate-spin mr-1" /> กำลังสร้าง...</>
+            ) : (
+              "สร้างเอกสาร"
+            )}
           </Button>
+          {conversationId && platform && (
+            <Button onClick={handleSaveAndSend} disabled={isSaving || isSendingToChat} variant="default" className="bg-green-600 hover:bg-green-700">
+              {isSendingToChat ? (
+                <><Loader2 className="h-4 w-4 animate-spin mr-1" /> กำลังส่ง...</>
+              ) : (
+                <><Send className="h-4 w-4 mr-1" /> สร้างและส่งในแชท</>
+              )}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
