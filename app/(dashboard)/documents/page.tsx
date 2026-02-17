@@ -54,7 +54,7 @@ import {
   type Product,
   type CompanyInfo2,
 } from "@/lib/api"
-import { generatePDF } from "@/lib/pdf-generator"
+import { generatePDF, loadImageAsBase64 } from "@/lib/pdf-generator"
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   quotation: "ใบเสนอราคา",
@@ -255,7 +255,11 @@ export default function DocumentsPage() {
 
   const handleDownloadPDF = async (doc: DocType) => {
     try {
-      await generatePDF(doc, companyInfo)
+      let logoBase64: string | null = null
+      if (companyInfo?.logoUrl) {
+        logoBase64 = await loadImageAsBase64(companyInfo.logoUrl)
+      }
+      await generatePDF(doc, companyInfo, logoBase64)
       toast.success("ดาวน์โหลด PDF สำเร็จ")
     } catch (err) {
       toast.error("สร้าง PDF ไม่สำเร็จ")

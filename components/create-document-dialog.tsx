@@ -32,7 +32,7 @@ import {
   type Product,
   type Document as DocType,
 } from "@/lib/api"
-import { generatePDFBlob } from "@/lib/pdf-generator"
+import { generatePDFBlob, loadImageAsBase64 } from "@/lib/pdf-generator"
 
 interface CreateDocumentDialogProps {
   open: boolean
@@ -227,12 +227,16 @@ export function CreateDocumentDialog({
         return
       }
 
-      // 2. Fetch company info for PDF
+      // 2. Fetch company info and logo for PDF
       const companyRes = await companyInfoApi.get()
       const companyInfo = companyRes.data || null
+      let logoBase64: string | null = null
+      if (companyInfo?.logoUrl) {
+        logoBase64 = await loadImageAsBase64(companyInfo.logoUrl)
+      }
 
       // 3. Generate PDF blob
-      const pdfBlob = await generatePDFBlob(doc, companyInfo)
+      const pdfBlob = await generatePDFBlob(doc, companyInfo, logoBase64)
 
       // 4. Upload PDF to server
       const pdfFile = new File([pdfBlob], `${doc.documentNumber}.pdf`, { type: "application/pdf" })

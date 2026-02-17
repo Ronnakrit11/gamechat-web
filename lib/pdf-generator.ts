@@ -5,10 +5,13 @@ import { SARABUN_REGULAR } from "@/lib/fonts/sarabun-regular"
 import { SARABUN_BOLD } from "@/lib/fonts/sarabun-bold"
 
 async function loadImageAsBase64(url: string): Promise<string | null> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 5000)
   try {
     // Use server-side proxy to avoid CORS issues with R2/external storage
     const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(url)}`
-    const response = await fetch(proxyUrl)
+    const response = await fetch(proxyUrl, { signal: controller.signal })
+    clearTimeout(timeout)
     if (!response.ok) return null
     const blob = await response.blob()
     return await new Promise<string | null>((resolve) => {
@@ -18,6 +21,7 @@ async function loadImageAsBase64(url: string): Promise<string | null> {
       reader.readAsDataURL(blob)
     })
   } catch {
+    clearTimeout(timeout)
     return null
   }
 }
@@ -49,18 +53,20 @@ function formatDate(dateStr: string): string {
   })
 }
 
-export async function generatePDFBlob(doc: Document, companyInfo: CompanyInfo2 | null): Promise<Blob> {
-  const pdf = await buildPDF(doc, companyInfo)
+export async function generatePDFBlob(doc: Document, companyInfo: CompanyInfo2 | null, logoBase64?: string | null): Promise<Blob> {
+  const pdf = buildPDF(doc, companyInfo, logoBase64)
   return pdf.output("blob")
 }
 
-export async function generatePDF(doc: Document, companyInfo: CompanyInfo2 | null) {
-  const pdf = await buildPDF(doc, companyInfo)
+export async function generatePDF(doc: Document, companyInfo: CompanyInfo2 | null, logoBase64?: string | null) {
+  const pdf = buildPDF(doc, companyInfo, logoBase64)
   const fileName = `${doc.documentNumber}.pdf`
   pdf.save(fileName)
 }
 
-async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promise<jsPDF> {
+export { loadImageAsBase64 }
+
+function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null, logoBase64?: string | null): jsPDF {
   const pdf = new jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -84,15 +90,12 @@ async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promis
   // Company Logo + Info (left side)
   let logoWidth = 0
   const logoSize = 18 // mm
-  if (companyInfo?.logoUrl) {
-    const logoBase64 = await loadImageAsBase64(companyInfo.logoUrl)
-    if (logoBase64) {
-      try {
-        pdf.addImage(logoBase64, "AUTO", margin, y, logoSize, logoSize)
-        logoWidth = logoSize + 4 // logo width + gap
-      } catch {
-        logoWidth = 0
-      }
+  if (logoBase64) {
+    try {
+      pdf.addImage(logoBase64, "AUTO", margin, y, logoSize, logoSize)
+      logoWidth = logoSize + 4 // logo width + gap
+    } catch {
+      logoWidth = 0
     }
   }
 
