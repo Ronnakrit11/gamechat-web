@@ -6,9 +6,12 @@ import { SARABUN_BOLD } from "@/lib/fonts/sarabun-bold"
 
 async function loadImageAsBase64(url: string): Promise<string | null> {
   try {
-    const response = await fetch(url)
+    // Use server-side proxy to avoid CORS issues with R2/external storage
+    const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(url)}`
+    const response = await fetch(proxyUrl)
+    if (!response.ok) return null
     const blob = await response.blob()
-    return new Promise((resolve) => {
+    return await new Promise<string | null>((resolve) => {
       const reader = new FileReader()
       reader.onloadend = () => resolve(reader.result as string)
       reader.onerror = () => resolve(null)
