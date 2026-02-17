@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Building2, Loader2, Save } from "lucide-react"
+import { Building2, Loader2, Save, Upload, X, ImageIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -19,7 +19,8 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
-import { companyInfoApi } from "@/lib/api"
+import { companyInfoApi, inboxApi } from "@/lib/api"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
 export default function SettingsPage() {
   const [companyInfo, setCompanyInfo] = React.useState({
@@ -32,6 +33,8 @@ export default function SettingsPage() {
   })
   const [isLoadingCompany, setIsLoadingCompany] = React.useState(true)
   const [isSavingCompany, setIsSavingCompany] = React.useState(false)
+  const [isUploadingLogo, setIsUploadingLogo] = React.useState(false)
+  const logoInputRef = React.useRef<HTMLInputElement>(null)
 
   React.useEffect(() => {
     const fetchCompanyInfo = async () => {
@@ -51,6 +54,34 @@ export default function SettingsPage() {
     }
     fetchCompanyInfo()
   }, [])
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith("image/")) {
+      toast.error("กรุณาเลือกไฟล์รูปภาพเท่านั้น")
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("ไฟล์ต้องมีขนาดไม่เกิน 5MB")
+      return
+    }
+    setIsUploadingLogo(true)
+    const res = await inboxApi.uploadImage(file)
+    if (res.data?.url) {
+      setCompanyInfo({ ...companyInfo, logoUrl: res.data.url })
+      toast.success("อัพโหลดโลโก้สำเร็จ — อย่าลืมกดบันทึก")
+    } else {
+      toast.error("อัพโหลดโลโก้ไม่สำเร็จ")
+    }
+    setIsUploadingLogo(false)
+    if (logoInputRef.current) logoInputRef.current.value = ""
+  }
+
+  const handleRemoveLogo = () => {
+    setCompanyInfo({ ...companyInfo, logoUrl: "" })
+    toast.info("ลบโลโก้แล้ว — อย่าลืมกดบันทึก")
+  }
 
   const handleSaveCompanyInfo = async () => {
     setIsSavingCompany(true)
@@ -104,6 +135,59 @@ export default function SettingsPage() {
                 </div>
               ) : (
                 <>
+                  {/* Logo Upload */}
+                  <div className="grid gap-2">
+                    <Label>โลโก้บริษัท</Label>
+                    <div className="flex items-center gap-4">
+                      {companyInfo.logoUrl ? (
+                        <div className="relative group">
+                          <div className="h-20 w-20 rounded-lg border overflow-hidden bg-muted">
+                            <img
+                              src={companyInfo.logoUrl}
+                              alt="Company Logo"
+                              className="h-full w-full object-contain"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleRemoveLogo}
+                            className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="h-20 w-20 rounded-lg border-2 border-dashed flex items-center justify-center bg-muted/50">
+                          <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="space-y-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => logoInputRef.current?.click()}
+                          disabled={isUploadingLogo}
+                        >
+                          {isUploadingLogo ? (
+                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          ) : (
+                            <Upload className="h-4 w-4 mr-2" />
+                          )}
+                          {companyInfo.logoUrl ? "เปลี่ยนโลโก้" : "อัพโหลดโลโก้"}
+                        </Button>
+                        <p className="text-xs text-muted-foreground">PNG, JPG ขนาดไม่เกิน 5MB</p>
+                        <input
+                          ref={logoInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleLogoUpload}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="grid gap-2">
                     <Label htmlFor="companyName">ชื่อบริษัท</Label>
                     <Input

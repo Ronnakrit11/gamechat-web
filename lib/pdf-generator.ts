@@ -4,6 +4,21 @@ import type { Document, CompanyInfo2 } from "@/lib/api"
 import { SARABUN_REGULAR } from "@/lib/fonts/sarabun-regular"
 import { SARABUN_BOLD } from "@/lib/fonts/sarabun-bold"
 
+async function loadImageAsBase64(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url)
+    const blob = await response.blob()
+    return new Promise((resolve) => {
+      const reader = new FileReader()
+      reader.onloadend = () => resolve(reader.result as string)
+      reader.onerror = () => resolve(null)
+      reader.readAsDataURL(blob)
+    })
+  } catch {
+    return null
+  }
+}
+
 const DOC_TYPE_LABELS: Record<string, string> = {
   quotation: "ใบเสนอราคา / Quotation",
   invoice: "ใบเรียกเก็บเงิน / Invoice",
@@ -63,30 +78,50 @@ async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promis
   pdf.setFont("Sarabun")
 
   // === HEADER SECTION ===
-  // Company Info (left side)
+  // Company Logo + Info (left side)
+  let logoWidth = 0
+  const logoSize = 18 // mm
+  if (companyInfo?.logoUrl) {
+    const logoBase64 = await loadImageAsBase64(companyInfo.logoUrl)
+    if (logoBase64) {
+      try {
+        pdf.addImage(logoBase64, "AUTO", margin, y, logoSize, logoSize)
+        logoWidth = logoSize + 4 // logo width + gap
+      } catch {
+        logoWidth = 0
+      }
+    }
+  }
+
+  const textX = margin + logoWidth
   pdf.setFontSize(16)
   pdf.setFont("Sarabun", "bold")
   const companyName = companyInfo?.companyName || "Company Name"
-  pdf.text(companyName, margin, y + 6)
+  pdf.text(companyName, textX, y + 6)
 
   pdf.setFontSize(9)
   pdf.setFont("Sarabun", "normal")
   y += 12
   if (companyInfo?.address) {
-    pdf.text(companyInfo.address, margin, y)
+    pdf.text(companyInfo.address, textX, y)
     y += 4
   }
   if (companyInfo?.phone) {
-    pdf.text("Tel: " + companyInfo.phone, margin, y)
+    pdf.text("Tel: " + companyInfo.phone, textX, y)
     y += 4
   }
   if (companyInfo?.email) {
-    pdf.text("Email: " + companyInfo.email, margin, y)
+    pdf.text("Email: " + companyInfo.email, textX, y)
     y += 4
   }
   if (companyInfo?.taxId) {
-    pdf.text("Tax ID: " + companyInfo.taxId, margin, y)
+    pdf.text("Tax ID: " + companyInfo.taxId, textX, y)
     y += 4
+  }
+  // Ensure y is below the logo if logo is taller than text
+  if (logoWidth > 0) {
+    const logoBottom = margin + logoSize
+    if (y < logoBottom) y = logoBottom
   }
 
   // Document Type Title (right side)
