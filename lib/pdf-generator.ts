@@ -1,0 +1,245 @@
+import jsPDF from "jspdf"
+import autoTable from "jspdf-autotable"
+import type { Document, CompanyInfo2 } from "@/lib/api"
+
+const DOC_TYPE_LABELS: Record<string, string> = {
+  quotation: "ใบเสนอราคา / Quotation",
+  invoice: "ใบเรียกเก็บเงิน / Invoice",
+  receipt: "ใบเสร็จรับเงิน / Receipt",
+}
+
+const DOC_TYPE_LABELS_SHORT: Record<string, string> = {
+  quotation: "QT",
+  invoice: "INV",
+  receipt: "RC",
+}
+
+function formatPrice(price: number): string {
+  return new Intl.NumberFormat("th-TH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(price)
+}
+
+function formatDate(dateStr: string): string {
+  return new Date(dateStr).toLocaleDateString("th-TH", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  })
+}
+
+export async function generatePDF(doc: Document, companyInfo: CompanyInfo2 | null) {
+  const pdf = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+  })
+
+  const pageWidth = pdf.internal.pageSize.getWidth()
+  const margin = 15
+  const contentWidth = pageWidth - margin * 2
+  let y = margin
+
+  // Use Helvetica (built-in, supports basic Latin)
+  // For Thai text we'll use the default font which handles Unicode
+  pdf.setFont("Helvetica")
+
+  // === HEADER SECTION ===
+  // Company Info (left side)
+  pdf.setFontSize(16)
+  pdf.setFont("Helvetica", "bold")
+  const companyName = companyInfo?.companyName || "Company Name"
+  pdf.text(companyName, margin, y + 6)
+
+  pdf.setFontSize(9)
+  pdf.setFont("Helvetica", "normal")
+  y += 12
+  if (companyInfo?.address) {
+    pdf.text(companyInfo.address, margin, y)
+    y += 4
+  }
+  if (companyInfo?.phone) {
+    pdf.text("Tel: " + companyInfo.phone, margin, y)
+    y += 4
+  }
+  if (companyInfo?.email) {
+    pdf.text("Email: " + companyInfo.email, margin, y)
+    y += 4
+  }
+  if (companyInfo?.taxId) {
+    pdf.text("Tax ID: " + companyInfo.taxId, margin, y)
+    y += 4
+  }
+
+  // Document Type Title (right side)
+  const titleY = margin
+  pdf.setFontSize(20)
+  pdf.setFont("Helvetica", "bold")
+  const docTitle = DOC_TYPE_LABELS[doc.documentType] || doc.documentType
+  pdf.text(docTitle, pageWidth - margin, titleY + 6, { align: "right" })
+
+  pdf.setFontSize(10)
+  pdf.setFont("Helvetica", "normal")
+  pdf.text("No: " + doc.documentNumber, pageWidth - margin, titleY + 14, { align: "right" })
+  pdf.text("Date: " + formatDate(doc.createdAt), pageWidth - margin, titleY + 19, { align: "right" })
+
+  y = Math.max(y, titleY + 24) + 6
+
+  // Divider line
+  pdf.setDrawColor(200, 200, 200)
+  pdf.setLineWidth(0.5)
+  pdf.line(margin, y, pageWidth - margin, y)
+  y += 8
+
+  // === CUSTOMER SECTION ===
+  pdf.setFontSize(11)
+  pdf.setFont("Helvetica", "bold")
+  pdf.text("Bill To / Customer", margin, y)
+  y += 6
+
+  pdf.setFontSize(9)
+  pdf.setFont("Helvetica", "normal")
+  if (doc.customerName) {
+    pdf.text("Name: " + doc.customerName, margin, y)
+    y += 4
+  }
+  if (doc.customerAddress) {
+    pdf.text("Address: " + doc.customerAddress, margin, y)
+    y += 4
+  }
+  if (doc.customerPhone) {
+    pdf.text("Tel: " + doc.customerPhone, margin, y)
+    y += 4
+  }
+  if (doc.customerEmail) {
+    pdf.text("Email: " + doc.customerEmail, margin, y)
+    y += 4
+  }
+
+  y += 6
+
+  // === ITEMS TABLE ===
+  const tableHead = [["#", "Description", "Qty", "Unit Price", "Amount"]]
+  const tableBody = doc.items.map((item, index) => {
+    const desc = item.description ? `${item.name}\n${item.description}` : item.name
+    return [
+      String(index + 1),
+      desc,
+      String(item.quantity),
+      formatPrice(item.unitPrice),
+      formatPrice(item.total),
+    ]
+  })
+
+  autoTable(pdf, {
+    startY: y,
+    head: tableHead,
+    body: tableBody,
+    theme: "grid",
+    headStyles: {
+      fillColor: [51, 51, 51],
+      textColor: [255, 255, 255],
+      fontStyle: "bold",
+      fontSize: 9,
+      halign: "center",
+    },
+    bodyStyles: {
+      fontSize: 9,
+      cellPadding: 3,
+    },
+    columnStyles: {
+      0: { halign: "center", cellWidth: 12 },
+      1: { cellWidth: "auto" },
+      2: { halign: "center", cellWidth: 20 },
+      3: { halign: "right", cellWidth: 30 },
+      4: { halign: "right", cellWidth: 30 },
+    },
+    margin: { left: margin, right: margin },
+    didDrawPage: () => {},
+  })
+
+  // Get the Y position after the table
+  const finalY = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable?.finalY || y + 40
+
+  y = finalY + 8
+
+  // === TOTALS SECTION ===
+  const totalsX = pageWidth - margin - 70
+  const totalsValueX = pageWidth - margin
+
+  pdf.setFontSize(9)
+  pdf.setFont("Helvetica", "normal")
+
+  // Subtotal
+  pdf.text("Subtotal:", totalsX, y)
+  pdf.text(formatPrice(doc.subtotal) + " THB", totalsValueX, y, { align: "right" })
+  y += 5
+
+  // VAT
+  pdf.text(`VAT ${doc.vatRate}%:`, totalsX, y)
+  pdf.text(formatPrice(doc.vatAmount) + " THB", totalsValueX, y, { align: "right" })
+  y += 5
+
+  // Divider
+  pdf.setDrawColor(100, 100, 100)
+  pdf.line(totalsX, y, totalsValueX, y)
+  y += 5
+
+  // Total
+  pdf.setFontSize(12)
+  pdf.setFont("Helvetica", "bold")
+  pdf.text("Total:", totalsX, y)
+  pdf.text(formatPrice(doc.total) + " THB", totalsValueX, y, { align: "right" })
+  y += 10
+
+  // === NOTES ===
+  if (doc.notes) {
+    pdf.setFontSize(9)
+    pdf.setFont("Helvetica", "bold")
+    pdf.text("Notes:", margin, y)
+    y += 4
+    pdf.setFont("Helvetica", "normal")
+    const noteLines = pdf.splitTextToSize(doc.notes, contentWidth)
+    pdf.text(noteLines, margin, y)
+    y += noteLines.length * 4 + 6
+  }
+
+  // === SIGNATURE SECTION ===
+  y = Math.max(y + 10, 230)
+
+  // Two signature lines
+  const sigWidth = 60
+  const leftSigX = margin + 20
+  const rightSigX = pageWidth - margin - 80
+
+  pdf.setDrawColor(150, 150, 150)
+  pdf.setLineWidth(0.3)
+
+  // Left signature
+  pdf.line(leftSigX, y, leftSigX + sigWidth, y)
+  pdf.setFontSize(8)
+  pdf.setFont("Helvetica", "normal")
+  pdf.text("Authorized Signature", leftSigX + sigWidth / 2, y + 4, { align: "center" })
+  pdf.text("(Company)", leftSigX + sigWidth / 2, y + 8, { align: "center" })
+
+  // Right signature
+  pdf.line(rightSigX, y, rightSigX + sigWidth, y)
+  pdf.text("Customer Signature", rightSigX + sigWidth / 2, y + 4, { align: "center" })
+  pdf.text("(Customer)", rightSigX + sigWidth / 2, y + 8, { align: "center" })
+
+  // === FOOTER ===
+  const footerY = pdf.internal.pageSize.getHeight() - 10
+  pdf.setFontSize(7)
+  pdf.setTextColor(150, 150, 150)
+  pdf.text(
+    `Generated on ${new Date().toLocaleDateString("th-TH")} | ${DOC_TYPE_LABELS_SHORT[doc.documentType] || ""} ${doc.documentNumber}`,
+    pageWidth / 2,
+    footerY,
+    { align: "center" }
+  )
+
+  // Save
+  const fileName = `${doc.documentNumber}.pdf`
+  pdf.save(fileName)
+}

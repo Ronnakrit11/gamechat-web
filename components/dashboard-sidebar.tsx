@@ -24,6 +24,8 @@ import {
   GitBranch,
   HandMetal,
   BrainCircuit,
+  ShoppingBag,
+  FileText,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -149,6 +151,18 @@ const navigation = [
     title: "เเพคเกจ",
     url: "/packages",
     icon: Store,
+    ownerOnly: true,
+  },
+  {
+    title: "สินค้า",
+    url: "/products",
+    icon: ShoppingBag,
+    ownerOnly: true,
+  },
+  {
+    title: "เอกสาร",
+    url: "/documents",
+    icon: FileText,
     ownerOnly: true,
   },
 ]
@@ -278,7 +292,7 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
                   if (item.title === "ข้อความ") return true
                   if (item.title === "บรอดเเคส" && isMainUser && !isPackageExpired) return true
                   if ((item as any).ownerOnly && !isOwner) return false
-                  if (isMainUser && isOwner && (item.title === "เเอดมิน" || item.title === "ความรู้บอท" || item.title === "ความรู้ AI" || item.title === "AI ตอบอัตโนมัติ" || item.title === "Remarketing" || item.title === "Greeting Message" || item.title === "กราฟการทำงาน" || item.title === "ผู้ดูเเลระบบ" || item.title === "เทเลแกรมแจ้งเตือน" || item.title === "เเพคเกจ")) return true
+                  if (isMainUser && isOwner && (item.title === "เเอดมิน" || item.title === "ความรู้บอท" || item.title === "ความรู้ AI" || item.title === "AI ตอบอัตโนมัติ" || item.title === "Remarketing" || item.title === "Greeting Message" || item.title === "กราฟการทำงาน" || item.title === "ผู้ดูเเลระบบ" || item.title === "เทเลแกรมแจ้งเตือน" || item.title === "เเพคเกจ" || item.title === "สินค้า" || item.title === "เอกสาร")) return true
                   return false
                 })
                 .map((item) => (

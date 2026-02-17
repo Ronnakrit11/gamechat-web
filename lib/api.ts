@@ -1158,6 +1158,127 @@ export const aiKnowledgeApi = {
     request<void>(`/api/ai-knowledge/${id}`, { method: "DELETE" }),
 }
 
+// Product API
+export interface Product {
+  id: string
+  tenantId: string
+  name: string
+  description: string
+  price: number
+  unit: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const productApi = {
+  list: () => request<Product[]>("/api/products"),
+
+  create: (data: { name: string; description?: string; price: number; unit?: string; isActive: boolean }) =>
+    request<Product>("/api/products", {
+      method: "POST",
+      body: data,
+    }),
+
+  get: (id: string) => request<Product>(`/api/products/${id}`),
+
+  update: (id: string, data: { name?: string; description?: string; price?: number; unit?: string; isActive?: boolean }) =>
+    request<Product>(`/api/products/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/products/${id}`, { method: "DELETE" }),
+}
+
+// Company Info API
+export interface CompanyInfo2 {
+  id: string
+  tenantId: string
+  companyName: string
+  address: string
+  taxId: string
+  phone: string
+  email: string
+  logoUrl: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const companyInfoApi = {
+  get: () => request<CompanyInfo2>("/api/company-info"),
+
+  save: (data: { companyName: string; address: string; taxId: string; phone: string; email: string; logoUrl?: string }) =>
+    request<CompanyInfo2>("/api/company-info", {
+      method: "PUT",
+      body: data,
+    }),
+}
+
+// Document API
+export interface DocumentItem {
+  productId: string
+  name: string
+  description: string
+  quantity: number
+  unitPrice: number
+  total: number
+}
+
+export interface Document {
+  id: string
+  tenantId: string
+  documentType: "quotation" | "invoice" | "receipt"
+  documentNumber: string
+  customerName: string
+  customerAddress: string
+  customerPhone: string
+  customerEmail: string
+  items: DocumentItem[]
+  subtotal: number
+  vatRate: number
+  vatAmount: number
+  total: number
+  notes: string
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const documentApi = {
+  list: () => request<Document[]>("/api/documents"),
+
+  create: (data: {
+    documentType: "quotation" | "invoice" | "receipt"
+    customerName: string
+    customerAddress?: string
+    customerPhone?: string
+    customerEmail?: string
+    items: DocumentItem[]
+    subtotal: number
+    vatRate: number
+    vatAmount: number
+    total: number
+    notes?: string
+  }) =>
+    request<Document>("/api/documents", {
+      method: "POST",
+      body: data,
+    }),
+
+  get: (id: string) => request<Document>(`/api/documents/${id}`),
+
+  updateStatus: (id: string, status: string) =>
+    request<{ success: boolean }>(`/api/documents/${id}/status`, {
+      method: "PUT",
+      body: { status },
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/documents/${id}`, { method: "DELETE" }),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -1173,4 +1294,7 @@ export default {
   greetingMessage: greetingMessageApi,
   greetingFlow: greetingFlowApi,
   aiKnowledge: aiKnowledgeApi,
+  product: productApi,
+  companyInfo: companyInfoApi,
+  document: documentApi,
 }

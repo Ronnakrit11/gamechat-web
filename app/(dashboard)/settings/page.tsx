@@ -1,11 +1,13 @@
 "use client"
 
 import * as React from "react"
+import { Building2, Loader2, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { Textarea } from "@/components/ui/textarea"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -16,8 +18,51 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { toast } from "sonner"
+import { companyInfoApi } from "@/lib/api"
 
 export default function SettingsPage() {
+  const [companyInfo, setCompanyInfo] = React.useState({
+    companyName: "",
+    address: "",
+    taxId: "",
+    phone: "",
+    email: "",
+    logoUrl: "",
+  })
+  const [isLoadingCompany, setIsLoadingCompany] = React.useState(true)
+  const [isSavingCompany, setIsSavingCompany] = React.useState(false)
+
+  React.useEffect(() => {
+    const fetchCompanyInfo = async () => {
+      setIsLoadingCompany(true)
+      const res = await companyInfoApi.get()
+      if (res.data) {
+        setCompanyInfo({
+          companyName: res.data.companyName || "",
+          address: res.data.address || "",
+          taxId: res.data.taxId || "",
+          phone: res.data.phone || "",
+          email: res.data.email || "",
+          logoUrl: res.data.logoUrl || "",
+        })
+      }
+      setIsLoadingCompany(false)
+    }
+    fetchCompanyInfo()
+  }, [])
+
+  const handleSaveCompanyInfo = async () => {
+    setIsSavingCompany(true)
+    const res = await companyInfoApi.save(companyInfo)
+    if (res.error) {
+      toast.error("บันทึกข้อมูลบริษัทไม่สำเร็จ: " + res.error)
+    } else {
+      toast.success("บันทึกข้อมูลบริษัทสำเร็จ")
+    }
+    setIsSavingCompany(false)
+  }
+
   return (
     <>
       <header className="bg-background sticky top-0 flex shrink-0 items-center gap-2 border-b p-4">
@@ -43,6 +88,83 @@ export default function SettingsPage() {
         </div>
 
         <div className="grid gap-6">
+          {/* Company Info Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Building2 className="h-5 w-5" />
+                ข้อมูลบริษัท
+              </CardTitle>
+              <CardDescription>ข้อมูลบริษัทสำหรับแสดงในเอกสาร (ใบเสนอราคา, ใบเรียกเก็บเงิน, ใบเสร็จ)</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {isLoadingCompany ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <>
+                  <div className="grid gap-2">
+                    <Label htmlFor="companyName">ชื่อบริษัท</Label>
+                    <Input
+                      id="companyName"
+                      placeholder="บริษัท ตัวอย่าง จำกัด"
+                      value={companyInfo.companyName}
+                      onChange={(e) => setCompanyInfo({ ...companyInfo, companyName: e.target.value })}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="companyAddress">ที่อยู่</Label>
+                    <Textarea
+                      id="companyAddress"
+                      placeholder="ที่อยู่บริษัท"
+                      value={companyInfo.address}
+                      onChange={(e) => setCompanyInfo({ ...companyInfo, address: e.target.value })}
+                      rows={2}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="taxId">เลขประจำตัวผู้เสียภาษี</Label>
+                      <Input
+                        id="taxId"
+                        placeholder="0-0000-00000-00-0"
+                        value={companyInfo.taxId}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, taxId: e.target.value })}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="companyPhone">เบอร์โทร</Label>
+                      <Input
+                        id="companyPhone"
+                        placeholder="02-xxx-xxxx"
+                        value={companyInfo.phone}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, phone: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="companyEmail">อีเมลบริษัท</Label>
+                    <Input
+                      id="companyEmail"
+                      placeholder="info@company.com"
+                      value={companyInfo.email}
+                      onChange={(e) => setCompanyInfo({ ...companyInfo, email: e.target.value })}
+                    />
+                  </div>
+                  <Button onClick={handleSaveCompanyInfo} disabled={isSavingCompany}>
+                    {isSavingCompany ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : (
+                      <Save className="h-4 w-4 mr-2" />
+                    )}
+                    บันทึกข้อมูลบริษัท
+                  </Button>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle>Profile</CardTitle>
