@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Send, Paperclip, Smile, MoreVertical, Phone, Video, Loader2, ArrowLeft, Sparkles, Mic, MicOff, Languages, Bot, ShoppingCart, UserCircle, Pencil, Check, X, FileText } from "lucide-react"
+import { Send, Paperclip, Smile, MoreVertical, Phone, Video, Loader2, ArrowLeft, Sparkles, Mic, MicOff, Languages, Bot, ShoppingCart, UserCircle, Pencil, Check, X, FileText, MessageSquare, Facebook, Store } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -14,10 +14,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Separator } from "@/components/ui/separator"
 import { MessageBubble } from "@/components/message-bubble"
 import { QuickReplySelector } from "@/components/quick-reply-selector"
 import { useInboxStore, type Conversation, type Message } from "@/store/inbox.store"
-import { inboxApi, tagApi, paymentStatusApi, type Tag, type PaymentStatus } from "@/lib/api"
+import { inboxApi, tagApi, paymentStatusApi, type Tag, type PaymentStatus, type CustomerInfo } from "@/lib/api"
 import { ConversationTagSelector } from "@/components/conversation-tag-selector"
 import { CustomerInfoPanel } from "@/components/customer-info-panel"
 import { CreateDocumentDialog } from "@/components/create-document-dialog"
@@ -64,6 +71,9 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
   const [showCustomerInfo, setShowCustomerInfo] = React.useState(false)
   const [showDocumentDialog, setShowDocumentDialog] = React.useState(false)
   const [customerInfoForDoc, setCustomerInfoForDoc] = React.useState<{phone: string; email: string; address: string}>({phone: "", email: "", address: ""})
+  const [showProfileDialog, setShowProfileDialog] = React.useState(false)
+  const [profileCustomerInfo, setProfileCustomerInfo] = React.useState<CustomerInfo | null>(null)
+  const [isLoadingProfile, setIsLoadingProfile] = React.useState(false)
 
   const { setSelectedConversation, updateConversation } = useInboxStore()
   const isMobile = useIsMobile()
@@ -182,6 +192,43 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     setConversationTags(newTags)
     updateConversation(conversation.id, { tags: newTags })
   }, [conversation.id, updateConversation])
+
+  const handleViewProfile = async () => {
+    setShowProfileDialog(true)
+    setIsLoadingProfile(true)
+    const res = await inboxApi.getCustomerInfo(conversation.id)
+    if (res.data) {
+      setProfileCustomerInfo(res.data)
+    } else {
+      setProfileCustomerInfo(null)
+    }
+    setIsLoadingProfile(false)
+  }
+
+  const getPlatformLabel = (platform: string) => {
+    const labels: Record<string, string> = {
+      line: "LINE",
+      whatsapp: "WhatsApp",
+      facebook: "Facebook Messenger",
+      tiktokshop: "TikTok Shop",
+      telegram: "Telegram",
+    }
+    return labels[platform] || platform
+  }
+
+  const getPlatformIcon = (platform: string) => {
+    switch (platform) {
+      case "line": return <MessageSquare className="h-4 w-4" />
+      case "facebook": return <Facebook className="h-4 w-4" />
+      case "tiktokshop": return <Store className="h-4 w-4" />
+      case "telegram": return <Send className="h-4 w-4" />
+      default: return <MessageSquare className="h-4 w-4" />
+    }
+  }
+
+  const getChannelName = () => {
+    return conversation.lineAccountName || conversation.facebookPageName || conversation.whatsappAccountName || conversation.telegramAccountName || conversation.tiktokShopAccountName || "-"
+  }
 
   const handleAISummarize = async () => {
     if (isSummarizing) return
@@ -659,7 +706,10 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
                 {showCustomerInfo ? "ปิดข้อมูลลูกค้า" : "ดูข้อมูลลูกค้า"}
               </DropdownMenuItem>
               <DropdownMenuSeparator className="sm:hidden" />
-              <DropdownMenuItem>View Profile</DropdownMenuItem>
+              <DropdownMenuItem onClick={handleViewProfile}>
+                <UserCircle className="h-4 w-4 mr-2" />
+                ดูโปรไฟล์
+              </DropdownMenuItem>
               <DropdownMenuItem>Mark as Resolved</DropdownMenuItem>
               <DropdownMenuItem>Assign to Agent</DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -859,6 +909,129 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
         <CustomerInfoPanel conversation={conversation} />
       </div>
     )}
+
+    {/* View Profile Dialog */}
+    <Dialog open={showProfileDialog} onOpenChange={setShowProfileDialog}>
+      <DialogContent className="sm:max-w-[450px]">
+        <DialogHeader>
+          <DialogTitle>โปรไฟล์ลูกค้า</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          {/* Avatar & Name */}
+          <div className="flex items-center gap-4">
+            <Avatar className="h-16 w-16">
+              <AvatarImage src={conversation.customerAvatar} />
+              <AvatarFallback className="text-lg">{getInitials(conversation.customerName)}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <h3 className="font-semibold text-lg truncate">
+                {conversation.customName || conversation.customerName}
+              </h3>
+              {conversation.customName && conversation.customName !== conversation.customerName && (
+                <p className="text-sm text-muted-foreground truncate">{conversation.customerName}</p>
+              )}
+              <Badge variant="outline" className="mt-1">
+                {conversation.status === "open" ? "เปิดอยู่" : conversation.status === "closed" ? "ปิดแล้ว" : "รอดำเนินการ"}
+              </Badge>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Channel Info */}
+          <div className="space-y-2">
+            <h4 className="text-sm font-semibold text-muted-foreground">ช่องทางการติดต่อ</h4>
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center justify-center h-10 w-10 rounded-full bg-primary/10 text-primary">
+                {getPlatformIcon(conversation.platform)}
+              </div>
+              <div className="min-w-0">
+                <p className="font-medium">{getPlatformLabel(conversation.platform)}</p>
+                <p className="text-sm text-muted-foreground truncate">{getChannelName()}</p>
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Customer Details */}
+          <div className="space-y-2">
+            <h4 className="text-sm font-semibold text-muted-foreground">ข้อมูลลูกค้า</h4>
+            {isLoadingProfile ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : profileCustomerInfo ? (
+              <div className="space-y-2 text-sm">
+                {profileCustomerInfo.phone && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">เบอร์โทร</span>
+                    <span className="font-medium">{profileCustomerInfo.phone}</span>
+                  </div>
+                )}
+                {profileCustomerInfo.email && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">อีเมล</span>
+                    <span className="font-medium">{profileCustomerInfo.email}</span>
+                  </div>
+                )}
+                {profileCustomerInfo.address && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">ที่อยู่</span>
+                    <span className="font-medium text-right max-w-[200px]">{profileCustomerInfo.address}</span>
+                  </div>
+                )}
+                {profileCustomerInfo.notes && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">หมายเหตุ</span>
+                    <span className="font-medium text-right max-w-[200px]">{profileCustomerInfo.notes}</span>
+                  </div>
+                )}
+                {!profileCustomerInfo.phone && !profileCustomerInfo.email && !profileCustomerInfo.address && !profileCustomerInfo.notes && (
+                  <p className="text-muted-foreground text-center py-2">ยังไม่มีข้อมูลลูกค้า</p>
+                )}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-2 text-sm">ยังไม่มีข้อมูลลูกค้า</p>
+            )}
+          </div>
+
+          {/* Tags */}
+          {conversationTags.length > 0 && (
+            <>
+              <Separator />
+              <div className="space-y-2">
+                <h4 className="text-sm font-semibold text-muted-foreground">แท็ก</h4>
+                <div className="flex flex-wrap gap-1.5">
+                  {conversationTags.map((tag) => (
+                    <span
+                      key={tag.id}
+                      className="text-xs px-2 py-1 rounded-full"
+                      style={{ backgroundColor: `${tag.color}20`, color: tag.color }}
+                    >
+                      {tag.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Customer ID */}
+          <Separator />
+          <div className="text-xs text-muted-foreground space-y-1">
+            <div className="flex justify-between">
+              <span>Customer ID</span>
+              <span className="font-mono">{conversation.customerId}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Conversation ID</span>
+              <span className="font-mono">{conversation.id.slice(0, 8)}...</span>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
 
     {/* Create Document Dialog */}
     <CreateDocumentDialog
