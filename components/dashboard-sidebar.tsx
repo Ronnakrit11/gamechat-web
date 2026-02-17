@@ -88,82 +88,45 @@ function getUserFromToken() {
   }
 }
 
-const navigation = [
+const navSections = [
   {
-    title: "ข้อความ",
-    url: "/inbox",
-    icon: Inbox,
+    label: "ข้อความ",
+    items: [
+      { title: "ข้อความ", url: "/inbox", icon: Inbox },
+      { title: "บรอดเเคส", url: "/broadcast", icon: Radio },
+    ],
   },
   {
-    title: "บรอดเเคส",
-    url: "/broadcast",
-    icon: Radio,
+    label: "AI & บอท",
+    items: [
+      { title: "ความรู้บอท", url: "/knowledge", icon: BookOpen },
+      { title: "ความรู้ AI", url: "/ai-knowledge", icon: BrainCircuit },
+      { title: "AI ตอบอัตโนมัติ", url: "/ai-auto-reply", icon: Sparkles },
+    ],
   },
   {
-    title: "เเอดมิน",
-    url: "/admins",
-    icon: Users,
+    label: "การตลาด",
+    items: [
+      { title: "Remarketing", url: "/flow-management", icon: GitBranch },
+      { title: "Greeting Message", url: "/greeting-message", icon: HandMetal },
+    ],
   },
   {
-    title: "ความรู้บอท",
-    url: "/knowledge",
-    icon: BookOpen,
+    label: "จัดการระบบ",
+    items: [
+      { title: "เเอดมิน", url: "/admins", icon: Users },
+      { title: "กราฟการทำงาน", url: "/admin-stats", icon: BarChart3, ownerOnly: true },
+      { title: "ผู้ดูเเลระบบ", url: "/owner", icon: Crown, ownerOnly: true },
+      { title: "เทเลแกรมแจ้งเตือน", url: "/telegram-notify", icon: Bell, ownerOnly: true },
+    ],
   },
   {
-    title: "ความรู้ AI",
-    url: "/ai-knowledge",
-    icon: BrainCircuit,
-  },
-  {
-    title: "AI ตอบอัตโนมัติ",
-    url: "/ai-auto-reply",
-    icon: Sparkles,
-  },
-  {
-    title: "Remarketing",
-    url: "/flow-management",
-    icon: GitBranch,
-  },
-  {
-    title: "Greeting Message",
-    url: "/greeting-message",
-    icon: HandMetal,
-  },
-  {
-    title: "กราฟการทำงาน",
-    url: "/admin-stats",
-    icon: BarChart3,
-    ownerOnly: true,
-  },
-  {
-    title: "ผู้ดูเเลระบบ",
-    url: "/owner",
-    icon: Crown,
-    ownerOnly: true,
-  },
-  {
-    title: "เทเลแกรมแจ้งเตือน",
-    url: "/telegram-notify",
-    icon: Bell,
-    ownerOnly: true,
-  },
-  {
-    title: "เเพคเกจ",
-    url: "/packages",
-    icon: Store,
-    ownerOnly: true,
-  },
-  {
-    title: "สินค้า",
-    url: "/products",
-    icon: ShoppingBag,
-    ownerOnly: true,
-  },
-  {
-    title: "เอกสาร",
-    url: "/documents",
-    icon: FileText,
-    ownerOnly: true,
+    label: "ธุรกิจ",
+    items: [
+      { title: "เเพคเกจ", url: "/packages", icon: Store, ownerOnly: true },
+      { title: "สินค้า", url: "/products", icon: ShoppingBag, ownerOnly: true },
+      { title: "เอกสาร", url: "/documents", icon: FileText, ownerOnly: true },
+    ],
   },
 ]
 
@@ -281,37 +244,56 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Main</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {navigation
-                .filter((item) => {
-                  // Hide Inbox if package is expired (for non-owner users)
-                  if (item.title === "ข้อความ" && isPackageExpired) return false
-                  if (item.title === "ข้อความ") return true
-                  if (item.title === "บรอดเเคส" && isMainUser && !isPackageExpired) return true
-                  if ((item as any).ownerOnly && !isOwner) return false
-                  if (isMainUser && isOwner && (item.title === "เเอดมิน" || item.title === "ความรู้บอท" || item.title === "ความรู้ AI" || item.title === "AI ตอบอัตโนมัติ" || item.title === "Remarketing" || item.title === "Greeting Message" || item.title === "กราฟการทำงาน" || item.title === "ผู้ดูเเลระบบ" || item.title === "เทเลแกรมแจ้งเตือน" || item.title === "เเพคเกจ" || item.title === "สินค้า" || item.title === "เอกสาร")) return true
-                  return false
-                })
-                .map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={pathname === item.url || pathname.startsWith(item.url + "/")}>
-                    <Link href={item.url}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                      {item.title === "ข้อความ" && totalUnreadCount > 0 && (
-                        <Badge variant="destructive" className="ml-auto h-5 min-w-5 px-1">
-                          {totalUnreadCount}
-                        </Badge>
-                      )}
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-              {/* Performance menu for manager role */}
-              {isManager && (
+        {navSections.map((section) => {
+          const filteredItems = section.items.filter((item) => {
+            if (item.title === "ข้อความ" && isPackageExpired) return false
+            if (item.title === "ข้อความ") return true
+            if (item.title === "บรอดเเคส" && isMainUser && !isPackageExpired) return true
+            if ((item as any).ownerOnly && !isOwner) return false
+            if (isMainUser && isOwner) return true
+            return false
+          })
+          if (filteredItems.length === 0) return null
+          return (
+            <Collapsible key={section.label} defaultOpen className="group/collapsible">
+              <SidebarGroup>
+                <SidebarGroupLabel asChild>
+                  <CollapsibleTrigger className="flex w-full items-center">
+                    {section.label}
+                    <ChevronDown className="ml-auto h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                  </CollapsibleTrigger>
+                </SidebarGroupLabel>
+                <CollapsibleContent>
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      {filteredItems.map((item) => (
+                        <SidebarMenuItem key={item.title}>
+                          <SidebarMenuButton asChild isActive={pathname === item.url || pathname.startsWith(item.url + "/")}>
+                            <Link href={item.url}>
+                              <item.icon />
+                              <span>{item.title}</span>
+                              {item.title === "ข้อความ" && totalUnreadCount > 0 && (
+                                <Badge variant="destructive" className="ml-auto h-5 min-w-5 px-1">
+                                  {totalUnreadCount}
+                                </Badge>
+                              )}
+                            </Link>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </CollapsibleContent>
+              </SidebarGroup>
+            </Collapsible>
+          )
+        })}
+
+        {/* Performance menu for manager role */}
+        {isManager && (
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild isActive={pathname === "/performance" || pathname.startsWith("/performance/")}>
                     <Link href="/performance">
@@ -320,10 +302,10 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-              )}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
 
         {isMainUser && (
           <Collapsible defaultOpen className="group/collapsible">
