@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Send, Paperclip, Smile, MoreVertical, Phone, Video, Loader2, ArrowLeft, Sparkles, Mic, MicOff, Languages, Bot, ShoppingCart, UserCircle, Pencil, Check, X } from "lucide-react"
+import { Send, Paperclip, Smile, MoreVertical, Phone, Video, Loader2, ArrowLeft, Sparkles, Mic, MicOff, Languages, Bot, ShoppingCart, UserCircle, Pencil, Check, X, FileText } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -20,6 +20,7 @@ import { useInboxStore, type Conversation, type Message } from "@/store/inbox.st
 import { inboxApi, tagApi, paymentStatusApi, type Tag, type PaymentStatus } from "@/lib/api"
 import { ConversationTagSelector } from "@/components/conversation-tag-selector"
 import { CustomerInfoPanel } from "@/components/customer-info-panel"
+import { CreateDocumentDialog } from "@/components/create-document-dialog"
 import { toast } from "sonner"
 import { getSocket, SocketEvents } from "@/lib/socket"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -61,6 +62,8 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
   const [editName, setEditName] = React.useState(conversation.customName || "")
   const nameInputRef = React.useRef<HTMLInputElement>(null)
   const [showCustomerInfo, setShowCustomerInfo] = React.useState(false)
+  const [showDocumentDialog, setShowDocumentDialog] = React.useState(false)
+  const [customerInfoForDoc, setCustomerInfoForDoc] = React.useState<{phone: string; email: string; address: string}>({phone: "", email: "", address: ""})
 
   const { setSelectedConversation, updateConversation } = useInboxStore()
   const isMobile = useIsMobile()
@@ -591,6 +594,23 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
             </Button>
           )}
           <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={async () => {
+              const res = await inboxApi.getCustomerInfo(conversation.id)
+              if (res.data) {
+                setCustomerInfoForDoc({ phone: res.data.phone || "", email: res.data.email || "", address: res.data.address || "" })
+              } else {
+                setCustomerInfoForDoc({ phone: "", email: "", address: "" })
+              }
+              setShowDocumentDialog(true)
+            }}
+            title="สร้างเอกสาร (ใบเสนอราคา/ใบเรียกเก็บเงิน/ใบเสร็จ)"
+          >
+            <FileText className="h-4 w-4" />
+          </Button>
+          <Button
             variant={showCustomerInfo ? "default" : "ghost"}
             size="icon"
             className={`h-8 w-8 ${showCustomerInfo ? "bg-blue-600 hover:bg-blue-700 text-white" : ""}`}
@@ -812,6 +832,16 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
         <CustomerInfoPanel conversation={conversation} />
       </div>
     )}
+
+    {/* Create Document Dialog */}
+    <CreateDocumentDialog
+      open={showDocumentDialog}
+      onOpenChange={setShowDocumentDialog}
+      customerName={conversation.customName || conversation.customerName}
+      customerPhone={customerInfoForDoc.phone}
+      customerEmail={customerInfoForDoc.email}
+      customerAddress={customerInfoForDoc.address}
+    />
     </div>
   )
 }
