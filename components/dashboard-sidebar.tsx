@@ -1,0 +1,381 @@
+"use client"
+
+import * as React from "react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import {
+  Inbox,
+  MessageSquare,
+  Settings,
+  Plus,
+  ChevronDown,
+  Users,
+  Store,
+  Facebook,
+  Instagram,
+  Send,
+  Radio,
+  Crown,
+  BarChart3,
+  Clock,
+  Bell,
+  BookOpen,
+  Sparkles,
+  GitBranch,
+  HandMetal,
+  BrainCircuit,
+} from "lucide-react"
+
+import { NavUser } from "@/components/nav-user"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
+import { Badge } from "@/components/ui/badge"
+import { useInboxStore } from "@/store/inbox.store"
+
+function parseJwt(token: string) {
+  try {
+    const base64Url = token.split('.')[1]
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    )
+    return JSON.parse(jsonPayload)
+  } catch {
+    return null
+  }
+}
+
+function getUserFromToken() {
+  if (typeof window === 'undefined') return null
+  const token = localStorage.getItem('token')
+  if (!token) return null
+  const payload = parseJwt(token)
+  if (!payload) return null
+  return {
+    name: payload.email?.split('@')[0] || 'User',
+    email: payload.email || '',
+    avatar: '',
+    type: payload.type || 'user', // 'user' for main user, 'admin' for sub-admin
+    role: payload.role || '',
+    allowed_channels: payload.allowed_channels || [],
+    package_id: payload.package_id || '',
+    package_expires_at: payload.package_expires_at || null,
+    max_line_accounts: payload.max_line_accounts || 0,
+    max_whatsapp_accounts: payload.max_whatsapp_accounts || 0,
+    max_facebook_pages: payload.max_facebook_pages || 0,
+    max_telegram_accounts: payload.max_telegram_accounts || 0,
+    max_instagram_accounts: payload.max_instagram_accounts || 0,
+  }
+}
+
+const navigation = [
+  {
+    title: "ข้อความ",
+    url: "/inbox",
+    icon: Inbox,
+  },
+  {
+    title: "บรอดเเคส",
+    url: "/broadcast",
+    icon: Radio,
+  },
+  {
+    title: "เเอดมิน",
+    url: "/admins",
+    icon: Users,
+  },
+  {
+    title: "ความรู้บอท",
+    url: "/knowledge",
+    icon: BookOpen,
+  },
+  {
+    title: "ความรู้ AI",
+    url: "/ai-knowledge",
+    icon: BrainCircuit,
+  },
+  {
+    title: "AI ตอบอัตโนมัติ",
+    url: "/ai-auto-reply",
+    icon: Sparkles,
+  },
+  {
+    title: "Remarketing",
+    url: "/flow-management",
+    icon: GitBranch,
+  },
+  {
+    title: "Greeting Message",
+    url: "/greeting-message",
+    icon: HandMetal,
+  },
+  {
+    title: "กราฟการทำงาน",
+    url: "/admin-stats",
+    icon: BarChart3,
+    ownerOnly: true,
+  },
+  {
+    title: "ผู้ดูเเลระบบ",
+    url: "/owner",
+    icon: Crown,
+    ownerOnly: true,
+  },
+  {
+    title: "เทเลแกรมแจ้งเตือน",
+    url: "/telegram-notify",
+    icon: Bell,
+    ownerOnly: true,
+  },
+  {
+    title: "เเพคเกจ",
+    url: "/packages",
+    icon: Store,
+    ownerOnly: true,
+  },
+]
+
+const channels = [
+  {
+    title: "ไลน์",
+    url: "/channels/line",
+    icon: MessageSquare,
+    id: "line",
+  },
+  {
+    title: "วอทส์เเอป",
+    url: "/channels/whatsapp",
+    icon: MessageSquare,
+    id: "whatsapp",
+  },
+  {
+    title: "ติ๊กต๊อก ช็อป",
+    url: "/channels/tiktokshop",
+    icon: Store,
+    id: "tiktokshop",
+  },
+  {
+    title: "เฟซบุ๊ก เมสเซนเจอร์",
+    url: "/channels/facebook",
+    icon: Facebook,
+    id: "facebook",
+  },
+  {
+    title: "อินสตาแกรม",
+    url: "/channels/instagram",
+    icon: Instagram,
+    id: "instagram",
+  },
+  {
+    title: "เทเลแกรม",
+    url: "/channels/telegram",
+    icon: Send,
+    id: "telegram",
+  },
+]
+
+const settings = [
+  {
+    title: "Settings",
+    url: "/settings",
+    icon: Settings,
+  },
+]
+
+export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const pathname = usePathname()
+  const [user, setUser] = React.useState({ 
+    name: "User", 
+    email: "", 
+    avatar: "", 
+    type: "user", 
+    role: "", 
+    allowed_channels: [] as string[], 
+    package_id: "", 
+    package_expires_at: null as number | null,
+    max_line_accounts: 0,
+    max_whatsapp_accounts: 0,
+    max_facebook_pages: 0,
+    max_telegram_accounts: 0,
+    max_instagram_accounts: 0,
+  })
+  const conversations = useInboxStore((state) => state.conversations)
+  
+  const totalUnreadCount = React.useMemo(() => {
+    return conversations.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0)
+  }, [conversations])
+
+  // Check if user is main user (not sub-admin)
+  const isMainUser = user.type !== "admin"
+  // Check if user is owner
+  const isOwner = user.role === "owner" || user.role === ""
+  // Check if user is manager (sub-admin with manager role)
+  const isManager = user.type === "admin" && user.role === "manager"
+  // Check if package is expired (for non-owner users)
+  const isPackageExpired = React.useMemo(() => {
+    if (isOwner) return false
+    if (!user.package_expires_at) return false
+    const expiresAt = new Date(user.package_expires_at * 1000)
+    return expiresAt < new Date()
+  }, [user.package_expires_at, isOwner])
+
+  React.useEffect(() => {
+    const userData = getUserFromToken()
+    if (userData) {
+      setUser(userData)
+    }
+  }, [])
+
+  return (
+    <Sidebar variant="inset" {...props}>
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" asChild>
+              <Link href="/inbox">
+                <img 
+                  src="/logochathub.png" 
+                  alt="Chat Hub" 
+                  className="size-8 rounded-lg object-contain"
+                />
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-semibold">Chat Hub</span>
+                  <span className="truncate text-xs text-muted-foreground">Multi-Account Manager</span>
+                </div>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Main</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {navigation
+                .filter((item) => {
+                  // Hide Inbox if package is expired (for non-owner users)
+                  if (item.title === "ข้อความ" && isPackageExpired) return false
+                  if (item.title === "ข้อความ") return true
+                  if (item.title === "บรอดเเคส" && isMainUser && !isPackageExpired) return true
+                  if ((item as any).ownerOnly && !isOwner) return false
+                  if (isMainUser && isOwner && (item.title === "เเอดมิน" || item.title === "ความรู้บอท" || item.title === "ความรู้ AI" || item.title === "AI ตอบอัตโนมัติ" || item.title === "Remarketing" || item.title === "Greeting Message" || item.title === "กราฟการทำงาน" || item.title === "ผู้ดูเเลระบบ" || item.title === "เทเลแกรมแจ้งเตือน" || item.title === "เเพคเกจ")) return true
+                  return false
+                })
+                .map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton asChild isActive={pathname === item.url || pathname.startsWith(item.url + "/")}>
+                    <Link href={item.url}>
+                      <item.icon />
+                      <span>{item.title}</span>
+                      {item.title === "ข้อความ" && totalUnreadCount > 0 && (
+                        <Badge variant="destructive" className="ml-auto h-5 min-w-5 px-1">
+                          {totalUnreadCount}
+                        </Badge>
+                      )}
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+              {/* Performance menu for manager role */}
+              {isManager && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={pathname === "/performance" || pathname.startsWith("/performance/")}>
+                    <Link href="/performance">
+                      <BarChart3 />
+                      <span>Performance</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {isMainUser && (
+          <Collapsible defaultOpen className="group/collapsible">
+            <SidebarGroup>
+              <SidebarGroupLabel asChild>
+                <CollapsibleTrigger className="flex w-full items-center">
+                  ช่องทาง
+                  <ChevronDown className="ml-auto h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                </CollapsibleTrigger>
+              </SidebarGroupLabel>
+              <CollapsibleContent>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {channels
+                      .filter((item) => {
+                        // Owner sees all channels
+                        if (isOwner) return true
+                        // Non-owner users see channels based on package limits
+                        if (item.id === "line" && user.max_line_accounts > 0) return true
+                        if (item.id === "whatsapp" && user.max_whatsapp_accounts > 0) return true
+                        if (item.id === "facebook" && user.max_facebook_pages > 0) return true
+                        if (item.id === "telegram" && user.max_telegram_accounts > 0) return true
+                        if (item.id === "instagram" && user.max_instagram_accounts > 0) return true
+                        // Fallback to allowed_channels for backwards compatibility
+                        return user.allowed_channels.includes(item.id)
+                      })
+                      .map((item) => (
+                      <SidebarMenuItem key={item.title}>
+                        <SidebarMenuButton asChild isActive={pathname === item.url}>
+                          <Link href={item.url}>
+                            <item.icon />
+                            <span>{item.title}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </CollapsibleContent>
+            </SidebarGroup>
+          </Collapsible>
+        )}
+
+        {isMainUser && (
+          <SidebarGroup className="mt-auto">
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {settings.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={pathname === item.url}>
+                      <Link href={item.url}>
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+      </SidebarContent>
+
+      <SidebarFooter>
+        <NavUser user={user} />
+      </SidebarFooter>
+    </Sidebar>
+  )
+}

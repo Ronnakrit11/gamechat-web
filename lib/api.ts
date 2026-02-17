@@ -1,0 +1,1176 @@
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002"
+
+interface ApiResponse<T> {
+  data?: T
+  error?: string
+  message?: string
+}
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PUT" | "DELETE" | "PATCH"
+  body?: unknown
+  headers?: Record<string, string>
+}
+
+async function request<T>(
+  endpoint: string,
+  options: RequestOptions = {},
+  skipAuth: boolean = false
+): Promise<ApiResponse<T>> {
+  const { method = "GET", body, headers = {} } = options
+
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+
+  const config: RequestInit = {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(!skipAuth && token && { Authorization: `Bearer ${token}` }),
+      ...headers,
+    },
+  }
+
+  if (body) {
+    config.body = JSON.stringify(body)
+  }
+
+  try {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, config)
+    
+    // Handle empty response (e.g., 204 No Content or DELETE requests)
+    const contentType = response.headers.get("content-type")
+    let data = null
+    if (contentType && contentType.includes("application/json")) {
+      const text = await response.text()
+      if (text) {
+        data = JSON.parse(text)
+      }
+    }
+
+    if (!response.ok) {
+      return { error: data?.message || "An error occurred" }
+    }
+
+    return { data }
+  } catch (error) {
+    return { error: "Network error" }
+  }
+}
+
+async function requestFormData<T>(
+  endpoint: string,
+  formData: FormData
+): Promise<ApiResponse<T>> {
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+
+  const config: RequestInit = {
+    method: "POST",
+    headers: {
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    body: formData,
+  }
+
+  try {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, config)
+    const data = await response.json()
+
+    if (!response.ok) {
+      return { error: data.message || "An error occurred" }
+    }
+
+    return { data }
+  } catch (error) {
+    return { error: "Network error" }
+  }
+}
+
+// Auth API
+export const authApi = {
+  login: (email: string, password: string) =>
+    request<{ token: string; user: { id: string; email: string; name: string } }>(
+      "/api/auth/login",
+      { method: "POST", body: { email, password } },
+      true // skipAuth - don't send old token for login
+    ),
+
+  register: (email: string, password: string, name: string) =>
+    request<{ token: string; user: { id: string; email: string; name: string } }>(
+      "/api/auth/register",
+      { method: "POST", body: { email, password, name } },
+      true // skipAuth - don't send old token for register
+    ),
+
+  me: () =>
+    request<{ id: string; email: string; name: string }>("/api/auth/me"),
+
+  logout: () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("token")
+    }
+  },
+}
+
+// LINE Account API
+export interface LineAccount {
+  id: string
+  name: string
+  channelId: string
+  status: "active" | "inactive"
+  createdAt: string
+}
+
+export interface QuickReply {
+  id: string
+  lineAccountId: string
+  title: string
+  content: string
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+}
+
+export const lineAccountApi = {
+  list: () => request<LineAccount[]>("/api/channels/line"),
+
+  create: (data: {
+    name: string
+    channelId: string
+    channelSecret: string
+    accessToken: string
+  }) =>
+    request<LineAccount>("/api/channels/line", {
+      method: "POST",
+      body: data,
+    }),
+
+  update: (id: string, data: Partial<LineAccount>) =>
+    request<LineAccount>(`/api/channels/line/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/channels/line/${id}`, { method: "DELETE" }),
+
+  getWebhookUrl: (id: string) =>
+    request<{ webhookUrl: string }>(`/api/channels/line/${id}/webhook`),
+
+  // Quick Reply API
+  listQuickReplies: (lineAccountId: string) =>
+    request<QuickReply[]>(`/api/channels/line/${lineAccountId}/quick-replies`),
+
+  createQuickReply: (lineAccountId: string, data: { title: string; content: string; sortOrder?: number }) =>
+    request<QuickReply>(`/api/channels/line/${lineAccountId}/quick-replies`, {
+      method: "POST",
+      body: data,
+    }),
+
+  updateQuickReply: (lineAccountId: string, replyId: string, data: { title: string; content: string; sortOrder?: number }) =>
+    request<QuickReply>(`/api/channels/line/${lineAccountId}/quick-replies/${replyId}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  deleteQuickReply: (lineAccountId: string, replyId: string) =>
+    request<void>(`/api/channels/line/${lineAccountId}/quick-replies/${replyId}`, { method: "DELETE" }),
+}
+
+// WhatsApp Business API
+export interface WhatsAppAccount {
+  id: string
+  name: string
+  phoneNumberId?: string
+  businessAccountId?: string
+  status: string
+  createdAt: string
+}
+
+export const whatsappAccountApi = {
+  list: () => request<WhatsAppAccount[]>("/api/channels/whatsapp"),
+
+  create: (data: {
+    name: string
+    phoneNumberId: string
+    businessAccountId: string
+    accessToken: string
+  }) =>
+    request<WhatsAppAccount>("/api/channels/whatsapp", {
+      method: "POST",
+      body: data,
+    }),
+
+  update: (id: string, data: { name?: string; phoneNumberId?: string; businessAccountId?: string; accessToken?: string }) =>
+    request<WhatsAppAccount>(`/api/channels/whatsapp/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/channels/whatsapp/${id}`, { method: "DELETE" }),
+
+  getWebhookUrl: (id: string) =>
+    request<{ webhookUrl: string }>(`/api/channels/whatsapp/${id}/webhook`),
+}
+
+// WAHA (WhatsApp QR Scan) API
+export interface WAHAAccount {
+  id: string
+  name: string
+  sessionName: string
+  phoneNumber?: string
+  status: string
+  createdAt: string
+}
+
+export const wahaApi = {
+  list: () => request<WAHAAccount[]>("/api/channels/waha"),
+
+  create: (data: { name: string }) =>
+    request<WAHAAccount>("/api/channels/waha", {
+      method: "POST",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/channels/waha/${id}`, { method: "DELETE" }),
+
+  getQRCode: (id: string) =>
+    request<{ qrCode: string }>(`/api/channels/waha/${id}/qr`),
+
+  getStatus: (id: string) =>
+    request<{ status: string }>(`/api/channels/waha/${id}/status`),
+}
+
+// WhatsApp Embedded Signup API
+export const whatsappEmbeddedApi = {
+  getConfig: () =>
+    request<{ appId: string; configId: string; redirectUri: string }>("/api/channels/whatsapp/embedded-signup/config"),
+
+  processData: (data: { phone_number_id: string; waba_id: string; access_token: string; display_phone?: string }) =>
+    request<WhatsAppAccount>("/api/channels/whatsapp/embedded-signup/process", {
+      method: "POST",
+      body: data,
+    }),
+}
+
+// Conversation API
+export interface ConversationTag {
+  id: string
+  name: string
+  color: string
+}
+
+export interface Conversation {
+  id: string
+  customerId: string
+  customerName: string
+  customerAvatar?: string
+  lineAccountId?: string
+  lineAccountName?: string
+  whatsappAccountId?: string
+  whatsappAccountName?: string
+  platform: "line" | "whatsapp"
+  lastMessage?: string
+  lastMessageAt?: string
+  unreadCount: number
+  status: "open" | "closed" | "pending"
+  tags?: ConversationTag[]
+}
+
+export interface Message {
+  id: string
+  conversationId: string
+  content: string
+  imageUrl?: string
+  stickerUrl?: string
+  sender: "customer" | "agent"
+  senderName?: string
+  senderAvatar?: string
+  timestamp: string
+  status: "sent" | "delivered" | "read"
+}
+
+export interface CustomerInfo {
+  conversationId: string
+  phone: string
+  email: string
+  address: string
+  notes: string
+  customField1: string
+  customField2: string
+  customField3: string
+  updatedAt: string
+}
+
+export const inboxApi = {
+  listConversations: (params?: {
+    status?: string
+    lineAccountId?: string
+    page?: number
+    limit?: number
+  }) => {
+    const query = new URLSearchParams()
+    if (params?.status) query.set("status", params.status)
+    if (params?.lineAccountId) query.set("lineAccountId", params.lineAccountId)
+    if (params?.page) query.set("page", params.page.toString())
+    if (params?.limit) query.set("limit", params.limit.toString())
+    return request<{ conversations: Conversation[]; total: number }>(
+      `/api/inbox?${query.toString()}`
+    )
+  },
+
+  getConversation: (id: string) =>
+    request<Conversation>(`/api/inbox/${id}`),
+
+  getMessages: (conversationId: string, params?: { page?: number; limit?: number }) => {
+    const query = new URLSearchParams()
+    if (params?.page) query.set("page", params.page.toString())
+    if (params?.limit) query.set("limit", params.limit.toString())
+    return request<{ messages: Message[]; total: number }>(
+      `/api/inbox/${conversationId}/messages?${query.toString()}`
+    )
+  },
+
+  sendMessage: (conversationId: string, content: string, platform?: string, imageUrl?: string) =>
+    request<Message>(`/api/inbox/${conversationId}/messages`, {
+      method: "POST",
+      body: { content, platform, imageUrl },
+    }),
+
+  uploadImage: (file: File) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    return requestFormData<{ url: string; contentType: string; size: number }>("/api/upload", formData)
+  },
+
+  markAsRead: (conversationId: string) =>
+    request<void>(`/api/inbox/${conversationId}/read`, { method: "POST" }),
+
+  updateStatus: (conversationId: string, status: "open" | "closed" | "pending") =>
+    request<Conversation>(`/api/inbox/${conversationId}/status`, {
+      method: "PUT",
+      body: { status },
+    }),
+
+  sendTypingIndicator: (conversationId: string) =>
+    request<void>(`/api/inbox/${conversationId}/typing`, { method: "POST" }),
+
+  summarizeOrder: (conversationId: string) =>
+    request<{ summary: string }>(`/api/inbox/${conversationId}/summarize`, { method: "POST" }),
+
+  updateCustomName: (conversationId: string, customName: string) =>
+    request<{ id: string; customName: string }>(`/api/inbox/${conversationId}/customer-name`, {
+      method: "PUT",
+      body: { customName },
+    }),
+
+  toggleBot: (conversationId: string, enabled: boolean) =>
+    request<{ id: string; botEnabled: boolean }>(`/api/inbox/${conversationId}/bot`, {
+      method: "PUT",
+      body: { enabled },
+    }),
+
+  toggleAI: (conversationId: string, enabled: boolean) =>
+    request<{ id: string; aiAutoReplyEnabled: boolean }>(`/api/inbox/${conversationId}/ai-bot`, {
+      method: "PUT",
+      body: { enabled },
+    }),
+
+  getConversationTags: (conversationId: string) =>
+    request<Tag[]>(`/api/inbox/${conversationId}/tags`),
+
+  addTagToConversation: (conversationId: string, tagId: string) =>
+    request<void>(`/api/inbox/${conversationId}/tags/${tagId}`, { method: "POST" }),
+
+  removeTagFromConversation: (conversationId: string, tagId: string) =>
+    request<void>(`/api/inbox/${conversationId}/tags/${tagId}`, { method: "DELETE" }),
+
+  getCustomerInfo: (conversationId: string) =>
+    request<CustomerInfo>(`/api/inbox/${conversationId}/customer-info`),
+
+  saveCustomerInfo: (conversationId: string, info: Partial<CustomerInfo>) =>
+    request<{ success: boolean }>(`/api/inbox/${conversationId}/customer-info`, {
+      method: "PUT",
+      body: info,
+    }),
+}
+
+// Tag API
+export interface Tag {
+  id: string
+  tenantId: string
+  name: string
+  color: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const tagApi = {
+  list: () => request<Tag[]>("/api/tags"),
+
+  create: (data: { name: string; color?: string }) =>
+    request<Tag>("/api/tags", {
+      method: "POST",
+      body: data,
+    }),
+
+  update: (id: string, data: { name: string; color?: string }) =>
+    request<Tag>(`/api/tags/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/tags/${id}`, { method: "DELETE" }),
+}
+
+// Broadcast API
+export interface BroadcastResult {
+  totalUsers: number
+  successCount: number
+  failedCount: number
+  sentAt: string
+}
+
+export interface BroadcastHistory {
+  id: string
+  tenantId: string
+  lineAccountId: string
+  lineAccountName: string
+  tagId: string
+  tagName: string
+  tagColor: string
+  message: string
+  messageType: string
+  flexJson?: string
+  imageUrl?: string
+  totalUsers: number
+  successCount: number
+  failedCount: number
+  createdAt: string
+}
+
+export interface LineAccountQuota {
+  id: string
+  name: string
+  quotaType: string
+  totalQuota: number
+  usedQuota: number
+  remaining: number
+}
+
+export const broadcastApi = {
+  send: (data: {
+    tagId: string;
+    lineAccountId: string;
+    message: string;
+    imageUrl?: string;
+    messageType?: "text" | "flex";
+    flexJson?: string;
+  }) =>
+    request<BroadcastResult>("/api/broadcast", {
+      method: "POST",
+      body: data,
+    }),
+
+  getHistory: (params?: { lineAccountId?: string; limit?: number; offset?: number }) => {
+    const query = new URLSearchParams()
+    if (params?.lineAccountId) query.set("lineAccountId", params.lineAccountId)
+    if (params?.limit) query.set("limit", params.limit.toString())
+    if (params?.offset) query.set("offset", params.offset.toString())
+    return request<{ history: BroadcastHistory[]; total: number; limit: number; offset: number }>(
+      `/api/broadcast/history?${query.toString()}`
+    )
+  },
+
+  getQuotas: () => request<LineAccountQuota[]>("/api/broadcast/quotas"),
+}
+
+// Admin API
+export interface Admin {
+  id: string
+  tenantId: string
+  email: string
+  name: string
+  role: string
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ChannelAssignment {
+  id?: string
+  adminId?: string
+  channelType: "line" | "wasender" | "tiktokshop" | "facebook" | "telegram" | "whatsapp" | "instagram"
+  channelId: string
+}
+
+export const adminApi = {
+  list: () => request<Admin[]>("/api/admins"),
+
+  create: (data: { email: string; password: string; name: string; role?: string; workShiftId?: string }) =>
+    request<Admin>("/api/admins", {
+      method: "POST",
+      body: data,
+    }),
+
+  get: (id: string) => request<Admin>(`/api/admins/${id}`),
+
+  update: (id: string, data: { email: string; name: string; role: string; status: string; workShiftId?: string }) =>
+    request<Admin>(`/api/admins/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  updatePassword: (id: string, password: string) =>
+    request<void>(`/api/admins/${id}/password`, {
+      method: "PUT",
+      body: { password },
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/admins/${id}`, { method: "DELETE" }),
+
+  getChannelAssignments: (id: string) =>
+    request<ChannelAssignment[]>(`/api/admins/${id}/channels`),
+
+  setChannelAssignments: (id: string, assignments: ChannelAssignment[]) =>
+    request<void>(`/api/admins/${id}/channels`, {
+      method: "PUT",
+      body: assignments,
+    }),
+
+  login: (email: string, password: string) =>
+    request<{ 
+      token?: string; 
+      user?: { id: string; email: string; name: string; role: string };
+      requireOTP?: boolean;
+      adminId?: string;
+      adminName?: string;
+      message?: string;
+    }>(
+      "/api/auth/admin/login",
+      {
+        method: "POST",
+        body: { email, password },
+      }
+    ),
+
+  verifyOTP: (adminId: string, otpCode: string) =>
+    request<{ token: string; user: { id: string; email: string; name: string; role: string } }>(
+      "/api/auth/admin/verify-otp",
+      {
+        method: "POST",
+        body: { adminId, otpCode },
+      }
+    ),
+}
+
+// TikTok Shop Account API
+export interface TikTokShopAccount {
+  id: string
+  name: string
+  shopId?: string
+  shopName?: string
+  status: "pending" | "active" | "inactive"
+  createdAt: string
+}
+
+export const tiktokShopApi = {
+  list: () => request<TikTokShopAccount[]>("/api/channels/tiktokshop"),
+
+  create: (data: { name: string; appKey: string; appSecret: string }) =>
+    request<TikTokShopAccount>("/api/channels/tiktokshop", {
+      method: "POST",
+      body: data,
+    }),
+
+  get: (id: string) => request<TikTokShopAccount>(`/api/channels/tiktokshop/${id}`),
+
+  update: (id: string, data: { name?: string; appKey?: string; appSecret?: string }) =>
+    request<TikTokShopAccount>(`/api/channels/tiktokshop/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/channels/tiktokshop/${id}`, { method: "DELETE" }),
+
+  getWebhookUrl: (id: string) =>
+    request<{ webhookUrl: string }>(`/api/channels/tiktokshop/${id}/webhook`),
+
+  getAuthUrl: (id: string) =>
+    request<{ authUrl: string; state: string }>(`/api/channels/tiktokshop/${id}/auth-url`),
+}
+
+// Facebook Page API
+export interface FacebookPage {
+  id: string
+  name: string
+  pageId: string
+  pageName?: string
+  status: "active" | "inactive"
+  createdAt: string
+}
+
+export interface FacebookPageOption {
+  id: string
+  name: string
+  access_token: string
+  category: string
+}
+
+// Instagram Account API
+export interface InstagramAccount {
+  id: string
+  tenantId: string
+  name: string
+  instagramAccountId: string
+  username: string
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const instagramAccountApi = {
+  list: () => request<InstagramAccount[]>("/api/channels/instagram"),
+
+  create: (data: { name: string; instagramAccountId: string; username: string; accessToken: string }) =>
+    request<InstagramAccount>("/api/channels/instagram", {
+      method: "POST",
+      body: data,
+    }),
+
+  get: (id: string) => request<InstagramAccount>(`/api/channels/instagram/${id}`),
+
+  update: (id: string, data: { name?: string; status?: string }) =>
+    request<InstagramAccount>(`/api/channels/instagram/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/channels/instagram/${id}`, { method: "DELETE" }),
+
+  getWebhookUrl: (id: string) =>
+    request<{ webhookUrl: string }>(`/api/channels/instagram/${id}/webhook`),
+
+  getOAuthUrl: () =>
+    request<{ authUrl: string; state: string }>("/api/channels/instagram/oauth/url"),
+
+  oauthCallback: (code: string) =>
+    request<{ accounts: InstagramAccount[]; message: string }>("/api/channels/instagram/oauth/callback", {
+      method: "POST",
+      body: { code },
+    }),
+}
+
+// Telegram Account API (MTProto - User Account)
+export interface TelegramAccount {
+  id: string
+  tenantId: string
+  name: string
+  phone: string
+  userId: number
+  username: string
+  firstName: string
+  lastName: string
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const telegramAccountApi = {
+  list: () => request<TelegramAccount[]>("/api/channels/telegram"),
+
+  sendCode: (data: { phone: string; name?: string }) =>
+    request<{ message: string; phone: string }>("/api/channels/telegram/send-code", {
+      method: "POST",
+      body: data,
+    }),
+
+  verifyCode: (data: { phone: string; code: string }) =>
+    request<TelegramAccount>("/api/channels/telegram/verify-code", {
+      method: "POST",
+      body: data,
+    }),
+
+  get: (id: string) => request<TelegramAccount>(`/api/channels/telegram/${id}`),
+
+  update: (id: string, data: { name?: string; status?: string }) =>
+    request<TelegramAccount>(`/api/channels/telegram/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/channels/telegram/${id}`, { method: "DELETE" }),
+}
+
+export const facebookPageApi = {
+  list: () => request<FacebookPage[]>("/api/channels/facebook"),
+
+  create: (data: { name: string; pageId: string; pageName: string; pageAccessToken: string }) =>
+    request<FacebookPage>("/api/channels/facebook", {
+      method: "POST",
+      body: data,
+    }),
+
+  get: (id: string) => request<FacebookPage>(`/api/channels/facebook/${id}`),
+
+  update: (id: string, data: { name?: string; pageName?: string; status?: string }) =>
+    request<FacebookPage>(`/api/channels/facebook/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/channels/facebook/${id}`, { method: "DELETE" }),
+
+  getWebhookUrl: (id: string) =>
+    request<{ webhookUrl: string }>(`/api/channels/facebook/${id}/webhook`),
+
+  getOAuthUrl: () =>
+    request<{ authUrl: string; state: string }>("/api/channels/facebook/oauth/url"),
+
+  listAvailablePages: (token: string) =>
+    request<FacebookPageOption[]>(`/api/channels/facebook/pages?token=${token}`),
+
+  connectPage: (data: { pageId: string; pageName: string; pageAccessToken: string }) =>
+    request<FacebookPage>("/api/channels/facebook/connect", {
+      method: "POST",
+      body: data,
+    }),
+}
+
+// User Management API (Owner Dashboard)
+export interface User {
+  id: string
+  email: string
+  name: string
+  tenantId: string
+  role: string
+  allowed_channels: string[]
+  package_id: string
+  package_expires_at: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export const userApi = {
+  list: () => request<User[]>("/api/users"),
+
+  create: (data: { email: string; password: string; name: string; role?: string; allowed_channels?: string[]; package_id?: string }) =>
+    request<User>("/api/users", {
+      method: "POST",
+      body: data,
+    }),
+
+  update: (id: string, data: { name?: string; role?: string; allowed_channels?: string[]; package_id?: string }) =>
+    request<User>(`/api/users/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/users/${id}`, { method: "DELETE" }),
+}
+
+// Package API
+export interface Package {
+  id: string
+  tenantId: string
+  name: string
+  description: string
+  durationDays: number
+  maxLineAccounts: number
+  maxWhatsappAccounts: number
+  maxFacebookPages: number
+  maxTelegramAccounts: number
+  maxInstagramAccounts: number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const packageApi = {
+  list: () => request<Package[]>("/api/packages"),
+
+  create: (data: {
+    name: string
+    description?: string
+    durationDays: number
+    maxLineAccounts: number
+    maxWhatsappAccounts: number
+    maxFacebookPages: number
+    maxTelegramAccounts: number
+    maxInstagramAccounts: number
+    isActive: boolean
+  }) =>
+    request<Package>("/api/packages", {
+      method: "POST",
+      body: data,
+    }),
+
+  get: (id: string) => request<Package>(`/api/packages/${id}`),
+
+  update: (id: string, data: {
+    name?: string
+    description?: string
+    durationDays?: number
+    maxLineAccounts?: number
+    maxWhatsappAccounts?: number
+    maxFacebookPages?: number
+    maxTelegramAccounts?: number
+    maxInstagramAccounts?: number
+    isActive?: boolean
+  }) =>
+    request<Package>(`/api/packages/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/packages/${id}`, { method: "DELETE" }),
+}
+
+// Knowledge API
+export interface KnowledgeItem {
+  id: string
+  tenantId: string
+  channelId: string
+  channelType: string
+  title: string
+  keywords: string[]
+  answerText: string
+  answerImageUrl?: string
+  isActive: boolean
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+}
+
+export const knowledgeApi = {
+  list: () => request<KnowledgeItem[]>("/api/knowledge"),
+
+  create: (data: {
+    title: string
+    keywords: string[]
+    answerText: string
+    answerImageUrl?: string
+    isActive?: boolean
+    sortOrder?: number
+    channelId?: string
+    channelType?: string
+  }) =>
+    request<KnowledgeItem>("/api/knowledge", {
+      method: "POST",
+      body: data,
+    }),
+
+  update: (id: string, data: {
+    title?: string
+    keywords?: string[]
+    answerText?: string
+    answerImageUrl?: string
+    isActive?: boolean
+    sortOrder?: number
+    channelId?: string
+    channelType?: string
+  }) =>
+    request<KnowledgeItem>(`/api/knowledge/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/knowledge/${id}`, { method: "DELETE" }),
+}
+
+// AI Settings API
+export interface AISettingsItem {
+  id: string
+  tenantId: string
+  channelType: string
+  channelId: string
+  enabled: boolean
+  systemPrompt: string
+  model: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const aiSettingsApi = {
+  list: () => request<AISettingsItem[]>("/api/ai-settings"),
+
+  getByChannel: (channelType: string, channelId: string) =>
+    request<AISettingsItem>(`/api/ai-settings/${channelType}/${channelId}`),
+
+  upsert: (channelType: string, channelId: string, data: {
+    enabled: boolean
+    systemPrompt: string
+    model: string
+  }) =>
+    request<AISettingsItem>(`/api/ai-settings/${channelType}/${channelId}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  test: (data: { channelType: string; channelId: string; message: string }) =>
+    request<{ reply: string; message?: string }>("/api/ai-settings/test", {
+      method: "POST",
+      body: data,
+    }),
+}
+
+// Follow-up Flow API
+export interface FollowUpFlow {
+  id: string
+  tenantId: string
+  lineAccountId: string
+  lineAccountName?: string
+  name: string
+  messageText: string
+  imageUrl?: string
+  maxPushes: number
+  intervalMinutes: number
+  allowedStartHour: number
+  allowedEndHour: number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PaymentStatus {
+  paymentStatus: "none" | "pending" | "paid"
+  pushCount: number
+  isActive: boolean
+  lastPushedAt?: string
+  flowId?: string
+}
+
+export const followUpFlowApi = {
+  list: () => request<FollowUpFlow[]>("/api/follow-up-flows"),
+
+  create: (data: {
+    lineAccountId: string
+    name: string
+    messageText: string
+    imageUrl?: string
+    maxPushes: number
+    intervalMinutes: number
+    allowedStartHour: number
+    allowedEndHour: number
+  }) =>
+    request<FollowUpFlow>("/api/follow-up-flows", {
+      method: "POST",
+      body: data,
+    }),
+
+  update: (id: string, data: Partial<FollowUpFlow>) =>
+    request<FollowUpFlow>(`/api/follow-up-flows/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/follow-up-flows/${id}`, { method: "DELETE" }),
+}
+
+export const paymentStatusApi = {
+  get: (conversationId: string) =>
+    request<PaymentStatus>(`/api/inbox/${conversationId}/payment-status`),
+
+  set: (conversationId: string, status: "paid" | "pending", lineAccountId?: string) =>
+    request<{ status: string }>(`/api/inbox/${conversationId}/payment-status`, {
+      method: "PUT",
+      body: { status, lineAccountId },
+    }),
+}
+
+// Greeting Message API
+export interface GreetingMessage {
+  id: string
+  tenantId: string
+  lineAccountId: string
+  lineAccountName?: string
+  messageText: string
+  imageUrl?: string
+  quickReplies: string[]
+  isActive: boolean
+  cooldownMinutes: number
+  createdAt: string
+  updatedAt: string
+}
+
+export const greetingMessageApi = {
+  list: () => request<GreetingMessage[]>("/api/greeting-messages"),
+
+  create: (data: {
+    lineAccountId: string
+    messageText: string
+    imageUrl?: string
+    quickReplies?: string[]
+  }) =>
+    request<GreetingMessage>("/api/greeting-messages", {
+      method: "POST",
+      body: data,
+    }),
+
+  update: (id: string, data: Partial<GreetingMessage>) =>
+    request<GreetingMessage>(`/api/greeting-messages/${id}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/greeting-messages/${id}`, { method: "DELETE" }),
+
+  clone: (id: string, lineAccountId?: string) =>
+    request<GreetingMessage>(`/api/greeting-messages/${id}/clone`, {
+      method: "POST",
+      body: { lineAccountId: lineAccountId || "" },
+    }),
+}
+
+// Flow Node types
+export interface ImagemapArea {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface ImagemapAction {
+  type: string
+  text: string
+  label?: string
+  area: ImagemapArea
+}
+
+export interface ImagemapData {
+  altText: string
+  messageText?: string
+  baseUrl: string
+  baseSize: { width: number; height: number }
+  actions: ImagemapAction[]
+}
+
+export interface FlowNode {
+  id: string
+  greetingId: string
+  parentNodeId: string | null
+  triggerText: string
+  goToNodeId?: string | null
+  captureResponse?: boolean
+  useAiReply?: boolean
+  nodeType: "text" | "imagemap"
+  messageText: string
+  imageUrl?: string
+  quickReplies: string[]
+  imagemapData: ImagemapData
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+}
+
+export const greetingFlowApi = {
+  listNodes: (greetingId: string) =>
+    request<FlowNode[]>(`/api/greeting-messages/${greetingId}/nodes`),
+
+  createNode: (greetingId: string, data: Partial<FlowNode>) =>
+    request<FlowNode>(`/api/greeting-messages/${greetingId}/nodes`, {
+      method: "POST",
+      body: data,
+    }),
+
+  updateNode: (greetingId: string, nodeId: string, data: Partial<FlowNode>) =>
+    request<FlowNode>(`/api/greeting-messages/${greetingId}/nodes/${nodeId}`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  deleteNode: (greetingId: string, nodeId: string) =>
+    request<void>(`/api/greeting-messages/${greetingId}/nodes/${nodeId}`, {
+      method: "DELETE",
+    }),
+}
+
+// AI Knowledge Files API
+export interface AIKnowledgeFile {
+  id: string
+  tenantId: string
+  fileName: string
+  fileUrl: string
+  fileType: string
+  fileSize: number
+  content: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+async function uploadFormData<T>(endpoint: string, formData: FormData): Promise<ApiResponse<T>> {
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+  try {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: "POST",
+      headers: {
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: formData,
+    })
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}))
+      return { error: errorData.error || `HTTP ${response.status}` }
+    }
+    const data = await response.json()
+    return { data }
+  } catch (err) {
+    return { error: (err as Error).message }
+  }
+}
+
+export const aiKnowledgeApi = {
+  list: () => request<AIKnowledgeFile[]>("/api/ai-knowledge"),
+
+  upload: (file: File, content: string) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    formData.append("content", content)
+    return uploadFormData<AIKnowledgeFile>("/api/ai-knowledge/upload", formData)
+  },
+
+  updateContent: (id: string, content: string) =>
+    request<AIKnowledgeFile>(`/api/ai-knowledge/${id}/content`, {
+      method: "PUT",
+      body: { content },
+    }),
+
+  toggleActive: (id: string, isActive: boolean) =>
+    request<{ id: string; isActive: boolean }>(`/api/ai-knowledge/${id}/toggle`, {
+      method: "PUT",
+      body: { isActive },
+    }),
+
+  delete: (id: string) =>
+    request<void>(`/api/ai-knowledge/${id}`, { method: "DELETE" }),
+}
+
+export default {
+  auth: authApi,
+  lineAccount: lineAccountApi,
+  inbox: inboxApi,
+  admin: adminApi,
+  tiktokShop: tiktokShopApi,
+  user: userApi,
+  package: packageApi,
+  knowledge: knowledgeApi,
+  aiSettings: aiSettingsApi,
+  followUpFlow: followUpFlowApi,
+  paymentStatus: paymentStatusApi,
+  greetingMessage: greetingMessageApi,
+  greetingFlow: greetingFlowApi,
+  aiKnowledge: aiKnowledgeApi,
+}
