@@ -843,6 +843,17 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
       customerAddress={customerInfoForDoc.address}
       conversationId={conversation.id}
       platform={conversation.platform}
+      onMessageSent={(content) => {
+        const tempMessage: Message = {
+          id: "temp-" + Date.now(),
+          conversationId: conversation.id,
+          content,
+          sender: "agent",
+          timestamp: new Date(),
+          status: "sent",
+        }
+        setMessages((prev) => [...prev, tempMessage])
+      }}
     />
     </div>
   )

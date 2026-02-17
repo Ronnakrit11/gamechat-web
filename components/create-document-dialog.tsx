@@ -44,6 +44,7 @@ interface CreateDocumentDialogProps {
   conversationId?: string
   platform?: string
   onCreated?: () => void
+  onMessageSent?: (content: string) => void
 }
 
 export function CreateDocumentDialog({
@@ -56,6 +57,7 @@ export function CreateDocumentDialog({
   conversationId,
   platform,
   onCreated,
+  onMessageSent,
 }: CreateDocumentDialogProps) {
   const [products, setProducts] = React.useState<Product[]>([])
   const [isSaving, setIsSaving] = React.useState(false)
@@ -261,6 +263,9 @@ export function CreateDocumentDialog({
       }
       const label = docTypeLabels[doc.documentType] || doc.documentType
       const msgContent = `📄 ${label} ${doc.documentNumber}\nยอดรวม: ${formatPrice(doc.total)} บาท\n\n${pdfUrl}`
+
+      // Optimistic update - show message in chat immediately
+      onMessageSent?.(msgContent)
 
       const sendRes = await inboxApi.sendMessage(conversationId, msgContent, platform)
       if (sendRes.error) {
