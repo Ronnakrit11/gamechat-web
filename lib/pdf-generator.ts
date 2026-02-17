@@ -4,26 +4,49 @@ import type { Document, CompanyInfo2 } from "@/lib/api"
 import { SARABUN_REGULAR } from "@/lib/fonts/sarabun-regular"
 import { SARABUN_BOLD } from "@/lib/fonts/sarabun-bold"
 
-async function loadImageAsBase64(url: string): Promise<string | null> {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 5000)
+export async function loadImageAsBase64(url: string): Promise<string | null> {
+  // Method 1: Direct fetch (works if R2 has CORS headers or same-origin)
   try {
-    // Use server-side proxy to avoid CORS issues with R2/external storage
-    const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(url)}`
-    const response = await fetch(proxyUrl, { signal: controller.signal })
-    clearTimeout(timeout)
-    if (!response.ok) return null
-    const blob = await response.blob()
-    return await new Promise<string | null>((resolve) => {
-      const reader = new FileReader()
-      reader.onloadend = () => resolve(reader.result as string)
-      reader.onerror = () => resolve(null)
-      reader.readAsDataURL(blob)
-    })
+    const response = await fetch(url)
+    if (response.ok) {
+      const blob = await response.blob()
+      const result = await new Promise<string | null>((resolve) => {
+        const reader = new FileReader()
+        reader.onloadend = () => resolve(reader.result as string)
+        reader.onerror = () => resolve(null)
+        reader.readAsDataURL(blob)
+      })
+      if (result) return result
+    }
   } catch {
-    clearTimeout(timeout)
-    return null
+    // fetch failed, try Image approach
   }
+
+  // Method 2: Image element (handles different CORS scenarios)
+  return new Promise((resolve) => {
+    const timeoutId = setTimeout(() => resolve(null), 5000)
+    const img = new window.Image()
+    img.crossOrigin = "anonymous"
+    img.onload = () => {
+      clearTimeout(timeoutId)
+      try {
+        const canvas = document.createElement("canvas")
+        canvas.width = img.naturalWidth
+        canvas.height = img.naturalHeight
+        const ctx = canvas.getContext("2d")
+        if (!ctx) { resolve(null); return }
+        ctx.drawImage(img, 0, 0)
+        resolve(canvas.toDataURL("image/png"))
+      } catch {
+        resolve(null)
+      }
+    }
+    img.onerror = () => {
+      clearTimeout(timeoutId)
+      resolve(null)
+    }
+    img.src = url
+  })
 }
 
 const DOC_TYPE_LABELS: Record<string, string> = {
@@ -63,8 +86,6 @@ export async function generatePDF(doc: Document, companyInfo: CompanyInfo2 | nul
   const fileName = `${doc.documentNumber}.pdf`
   pdf.save(fileName)
 }
-
-export { loadImageAsBase64 }
 
 function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null, logoBase64?: string | null): jsPDF {
   const pdf = new jsPDF({
