@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, CheckCheck, Languages, Loader2 } from "lucide-react"
+import { Check, CheckCheck, Languages, Loader2, FileText } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -80,6 +80,13 @@ export function MessageBubble({
   const displayName = isGroupChat && message.senderName ? message.senderName : customerName
   const displayAvatar = isGroupChat && message.senderAvatar ? message.senderAvatar : customerAvatar
 
+  // Detect document message pattern: [DOC:label:number:total:url]
+  const docMatch = message.content?.match(/^\[DOC:(.+?):(.+?):(.+?):(.+?)\]$/)
+  const isDocMessage = !!docMatch
+  // Also detect old format: starts with 📄 and contains a URL
+  const oldDocMatchResult = !isDocMessage ? message.content?.match(/^📄\s+(.+?)\s+(\S+)\n[\s\S]*?ยอดรวม:\s+(.+?)\s+บาท[\s\S]*?(https?:\/\/\S+)/) : null
+  const isOldDocMessage = !!oldDocMatchResult
+
   return (
     <div
       className={cn(
@@ -145,7 +152,34 @@ export function MessageBubble({
             onLoad={onImageLoad}
           />
         )}
-        {message.content && message.content !== "[Image]" && message.content !== "[Sticker]" && (
+        {(isDocMessage || isOldDocMessage) ? (
+          <a
+            href={isDocMessage ? docMatch![4] : oldDocMatchResult![4]}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              "flex items-center gap-3 rounded-xl p-3 no-underline transition-colors",
+              isAgent
+                ? "bg-primary-foreground/10 hover:bg-primary-foreground/20"
+                : "bg-background/60 hover:bg-background/80"
+            )}
+          >
+            <div className={cn(
+              "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
+              isAgent ? "bg-primary-foreground/20" : "bg-primary/10"
+            )}>
+              <FileText className={cn("h-5 w-5", isAgent ? "text-primary-foreground" : "text-primary")} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className={cn("text-sm font-medium truncate", isAgent ? "text-primary-foreground" : "text-foreground")}>
+                {isDocMessage ? `${docMatch![1]} ${docMatch![2]}` : `${oldDocMatchResult![1]} ${oldDocMatchResult![2]}`}
+              </p>
+              <p className={cn("text-xs", isAgent ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                ยอดรวม: {isDocMessage ? docMatch![3] : oldDocMatchResult![3]} บาท
+              </p>
+            </div>
+          </a>
+        ) : message.content && message.content !== "[Image]" && message.content !== "[Sticker]" && (
           <p className="text-sm whitespace-pre-wrap break-words" style={{ wordBreak: "break-word", overflowWrap: "anywhere" }}>{message.content}</p>
         )}
         {/* Translated text */}

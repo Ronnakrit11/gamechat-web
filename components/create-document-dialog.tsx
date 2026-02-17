@@ -266,7 +266,7 @@ export function CreateDocumentDialog({
         receipt: "ใบเสร็จรับเงิน",
       }
       const label = docTypeLabels[doc.documentType] || doc.documentType
-      const msgContent = `📄 ${label} ${doc.documentNumber}\nยอดรวม: ${formatPrice(doc.total)} บาท\n\n${pdfUrl}`
+      const msgContent = `[DOC:${label}:${doc.documentNumber}:${formatPrice(doc.total)}:${pdfUrl}]`
 
       // Optimistic update - show message in chat immediately
       onMessageSent?.(msgContent)
