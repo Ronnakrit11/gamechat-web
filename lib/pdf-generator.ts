@@ -1,6 +1,8 @@
 import jsPDF from "jspdf"
 import autoTable from "jspdf-autotable"
 import type { Document, CompanyInfo2 } from "@/lib/api"
+import { SARABUN_REGULAR } from "@/lib/fonts/sarabun-regular"
+import { SARABUN_BOLD } from "@/lib/fonts/sarabun-bold"
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   quotation: "ใบเสนอราคา / Quotation",
@@ -47,24 +49,28 @@ async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promis
     format: "a4",
   })
 
+  // Register Thai fonts
+  pdf.addFileToVFS("Sarabun-Regular.ttf", SARABUN_REGULAR)
+  pdf.addFont("Sarabun-Regular.ttf", "Sarabun", "normal")
+  pdf.addFileToVFS("Sarabun-Bold.ttf", SARABUN_BOLD)
+  pdf.addFont("Sarabun-Bold.ttf", "Sarabun", "bold")
+
   const pageWidth = pdf.internal.pageSize.getWidth()
   const margin = 15
   const contentWidth = pageWidth - margin * 2
   let y = margin
 
-  // Use Helvetica (built-in, supports basic Latin)
-  // For Thai text we'll use the default font which handles Unicode
-  pdf.setFont("Helvetica")
+  pdf.setFont("Sarabun")
 
   // === HEADER SECTION ===
   // Company Info (left side)
   pdf.setFontSize(16)
-  pdf.setFont("Helvetica", "bold")
+  pdf.setFont("Sarabun", "bold")
   const companyName = companyInfo?.companyName || "Company Name"
   pdf.text(companyName, margin, y + 6)
 
   pdf.setFontSize(9)
-  pdf.setFont("Helvetica", "normal")
+  pdf.setFont("Sarabun", "normal")
   y += 12
   if (companyInfo?.address) {
     pdf.text(companyInfo.address, margin, y)
@@ -86,12 +92,12 @@ async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promis
   // Document Type Title (right side)
   const titleY = margin
   pdf.setFontSize(20)
-  pdf.setFont("Helvetica", "bold")
+  pdf.setFont("Sarabun", "bold")
   const docTitle = DOC_TYPE_LABELS[doc.documentType] || doc.documentType
   pdf.text(docTitle, pageWidth - margin, titleY + 6, { align: "right" })
 
   pdf.setFontSize(10)
-  pdf.setFont("Helvetica", "normal")
+  pdf.setFont("Sarabun", "normal")
   pdf.text("No: " + doc.documentNumber, pageWidth - margin, titleY + 14, { align: "right" })
   pdf.text("Date: " + formatDate(doc.createdAt), pageWidth - margin, titleY + 19, { align: "right" })
 
@@ -105,12 +111,12 @@ async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promis
 
   // === CUSTOMER SECTION ===
   pdf.setFontSize(11)
-  pdf.setFont("Helvetica", "bold")
+  pdf.setFont("Sarabun", "bold")
   pdf.text("Bill To / Customer", margin, y)
   y += 6
 
   pdf.setFontSize(9)
-  pdf.setFont("Helvetica", "normal")
+  pdf.setFont("Sarabun", "normal")
   if (doc.customerName) {
     pdf.text("Name: " + doc.customerName, margin, y)
     y += 4
@@ -154,10 +160,12 @@ async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promis
       fontStyle: "bold",
       fontSize: 9,
       halign: "center",
+      font: "Sarabun",
     },
     bodyStyles: {
       fontSize: 9,
       cellPadding: 3,
+      font: "Sarabun",
     },
     columnStyles: {
       0: { halign: "center", cellWidth: 12 },
@@ -180,7 +188,7 @@ async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promis
   const totalsValueX = pageWidth - margin
 
   pdf.setFontSize(9)
-  pdf.setFont("Helvetica", "normal")
+  pdf.setFont("Sarabun", "normal")
 
   // Subtotal
   pdf.text("Subtotal:", totalsX, y)
@@ -199,7 +207,7 @@ async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promis
 
   // Total
   pdf.setFontSize(12)
-  pdf.setFont("Helvetica", "bold")
+  pdf.setFont("Sarabun", "bold")
   pdf.text("Total:", totalsX, y)
   pdf.text(formatPrice(doc.total) + " THB", totalsValueX, y, { align: "right" })
   y += 10
@@ -207,10 +215,10 @@ async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promis
   // === NOTES ===
   if (doc.notes) {
     pdf.setFontSize(9)
-    pdf.setFont("Helvetica", "bold")
+    pdf.setFont("Sarabun", "bold")
     pdf.text("Notes:", margin, y)
     y += 4
-    pdf.setFont("Helvetica", "normal")
+    pdf.setFont("Sarabun", "normal")
     const noteLines = pdf.splitTextToSize(doc.notes, contentWidth)
     pdf.text(noteLines, margin, y)
     y += noteLines.length * 4 + 6
@@ -230,7 +238,7 @@ async function buildPDF(doc: Document, companyInfo: CompanyInfo2 | null): Promis
   // Left signature
   pdf.line(leftSigX, y, leftSigX + sigWidth, y)
   pdf.setFontSize(8)
-  pdf.setFont("Helvetica", "normal")
+  pdf.setFont("Sarabun", "normal")
   pdf.text("Authorized Signature", leftSigX + sigWidth / 2, y + 4, { align: "center" })
   pdf.text("(Company)", leftSigX + sigWidth / 2, y + 8, { align: "center" })
 
