@@ -111,7 +111,7 @@ export default function SpaBookingsPage() {
       serviceId: formData.serviceId,
       therapistId: formData.therapistId,
       roomId: formData.roomId,
-      bookingDate: formData.date,
+      date: formData.date,
       startTime,
       endTime,
       notes: formData.notes,
