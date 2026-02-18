@@ -177,6 +177,15 @@ const navSections = [
       { title: "หมวดหมู่การเงิน", url: "/erp-categories", icon: BookOpen, ownerOnly: true },
     ],
   },
+  {
+    label: "คลังสินค้า",
+    items: [
+      { title: "คลัง Dashboard", url: "/inv-dashboard", icon: BarChart3, ownerOnly: true },
+      { title: "สินค้า/วัตถุดิบ", url: "/inv-items", icon: ShoppingBag, ownerOnly: true },
+      { title: "รับเข้า/จ่ายออก", url: "/inv-movements", icon: Activity, ownerOnly: true },
+      { title: "ตรวจนับสต็อก", url: "/inv-stock-count", icon: BookOpen, ownerOnly: true },
+    ],
+  },
 ]
 
 const channels = [

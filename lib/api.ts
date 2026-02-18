@@ -2089,6 +2089,186 @@ export const paymentApi = {
     request<DailySettlement>("/api/payments/settlement/close", { method: "POST", body: { date, notes } }),
 }
 
+// =============================================
+// ERP Module (Phase 2: Inventory & Stock)
+// =============================================
+
+export interface InventoryCategory {
+  id: string
+  tenantId: string
+  name: string
+  description: string
+  parentId: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface InventoryItem {
+  id: string
+  tenantId: string
+  categoryId: string
+  categoryName?: string
+  sku: string
+  name: string
+  description: string
+  unit: string
+  costPrice: number
+  sellingPrice: number
+  currentStock: number
+  minStock: number
+  maxStock: number
+  location: string
+  barcode: string
+  imageUrl: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface LowStockItem {
+  id: string
+  name: string
+  sku: string
+  unit: string
+  currentStock: number
+  minStock: number
+  categoryName: string
+}
+
+export interface TopMovingItem {
+  id: string
+  name: string
+  sku: string
+  unit: string
+  quantity: number
+}
+
+export interface InventoryDashboard {
+  totalItems: number
+  totalValue: number
+  lowStockCount: number
+  outOfStockCount: number
+  totalStockIn: number
+  totalStockOut: number
+  lowStockItems: LowStockItem[]
+  topMovingItems: TopMovingItem[]
+}
+
+export interface StockMovement {
+  id: string
+  tenantId: string
+  itemId: string
+  itemName?: string
+  itemSku?: string
+  itemUnit?: string
+  type: "in" | "out" | "adjustment"
+  quantity: number
+  unitCost: number
+  totalCost: number
+  referenceType: string
+  referenceId: string
+  lotNumber: string
+  expiryDate: string
+  supplier: string
+  reason: string
+  notes: string
+  stockBefore: number
+  stockAfter: number
+  createdBy: string
+  createdAt: string
+}
+
+export interface StockCountItem {
+  id: string
+  stockCountId: string
+  itemId: string
+  itemName?: string
+  itemSku?: string
+  itemUnit?: string
+  systemStock: number
+  actualStock: number
+  difference: number
+  notes: string
+}
+
+export interface StockCount {
+  id: string
+  tenantId: string
+  countNumber: string
+  countDate: string
+  status: string
+  notes: string
+  createdBy: string
+  completedBy: string
+  completedAt: string | null
+  createdAt: string
+  updatedAt: string
+  items?: StockCountItem[]
+}
+
+export const inventoryCategoryApi = {
+  list: () => request<InventoryCategory[]>("/api/inventory-categories"),
+  get: (id: string) => request<InventoryCategory>(`/api/inventory-categories/${id}`),
+  create: (data: { name: string; description?: string; parentId?: string }) =>
+    request<InventoryCategory>("/api/inventory-categories", { method: "POST", body: data }),
+  update: (id: string, data: Partial<InventoryCategory>) =>
+    request<InventoryCategory>(`/api/inventory-categories/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/inventory-categories/${id}`, { method: "DELETE" }),
+}
+
+export const inventoryApi = {
+  list: (params?: { categoryId?: string; search?: string; lowStock?: boolean }) => {
+    const query = new URLSearchParams()
+    if (params?.categoryId) query.set("categoryId", params.categoryId)
+    if (params?.search) query.set("search", params.search)
+    if (params?.lowStock) query.set("lowStock", "true")
+    const q = query.toString()
+    return request<InventoryItem[]>(`/api/inventory${q ? "?" + q : ""}`)
+  },
+  get: (id: string) => request<InventoryItem>(`/api/inventory/${id}`),
+  create: (data: {
+    categoryId?: string; sku?: string; name: string; description?: string; unit?: string;
+    costPrice?: number; sellingPrice?: number; currentStock?: number; minStock?: number;
+    maxStock?: number; location?: string; barcode?: string; imageUrl?: string
+  }) => request<InventoryItem>("/api/inventory", { method: "POST", body: data }),
+  update: (id: string, data: Partial<InventoryItem>) =>
+    request<InventoryItem>(`/api/inventory/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/inventory/${id}`, { method: "DELETE" }),
+  dashboard: () => request<InventoryDashboard>("/api/inventory/dashboard"),
+}
+
+export const stockMovementApi = {
+  list: (params?: { itemId?: string; type?: string; startDate?: string; endDate?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.itemId) query.set("itemId", params.itemId)
+    if (params?.type) query.set("type", params.type)
+    if (params?.startDate) query.set("startDate", params.startDate)
+    if (params?.endDate) query.set("endDate", params.endDate)
+    const q = query.toString()
+    return request<StockMovement[]>(`/api/stock-movements${q ? "?" + q : ""}`)
+  },
+  get: (id: string) => request<StockMovement>(`/api/stock-movements/${id}`),
+  create: (data: {
+    itemId: string; type: string; quantity: number; unitCost?: number;
+    lotNumber?: string; expiryDate?: string; supplier?: string; reason?: string; notes?: string
+  }) => request<StockMovement>("/api/stock-movements", { method: "POST", body: data }),
+}
+
+export const stockCountApi = {
+  list: (status?: string) => {
+    const query = new URLSearchParams()
+    if (status) query.set("status", status)
+    const q = query.toString()
+    return request<StockCount[]>(`/api/stock-counts${q ? "?" + q : ""}`)
+  },
+  get: (id: string) => request<StockCount>(`/api/stock-counts/${id}`),
+  create: (data: { countDate: string; notes?: string; items: { itemId: string; systemStock: number; actualStock: number; notes?: string }[] }) =>
+    request<StockCount>("/api/stock-counts", { method: "POST", body: data }),
+  complete: (id: string) =>
+    request<{ success: boolean }>(`/api/stock-counts/${id}/complete`, { method: "POST" }),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -2128,4 +2308,8 @@ export default {
   bankAccount: bankAccountApi,
   finance: financeApi,
   payment: paymentApi,
+  inventoryCategory: inventoryCategoryApi,
+  inventory: inventoryApi,
+  stockMovement: stockMovementApi,
+  stockCount: stockCountApi,
 }
