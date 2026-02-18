@@ -1902,6 +1902,193 @@ export const spaReviewApi = {
   stats: () => request<{ averageRating: number; totalReviews: number }>("/api/spa-reviews/stats"),
 }
 
+// =============================================
+// ERP Module (Phase 1: Finance & Payments)
+// =============================================
+
+export interface FinanceCategory {
+  id: string
+  tenantId: string
+  name: string
+  type: "income" | "expense"
+  color: string
+  icon: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BankAccount {
+  id: string
+  tenantId: string
+  name: string
+  bankName: string
+  accountNumber: string
+  accountType: string
+  balance: number
+  isDefault: boolean
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface FinanceTransaction {
+  id: string
+  tenantId: string
+  type: "income" | "expense"
+  categoryId: string
+  categoryName?: string
+  categoryColor?: string
+  bankAccountId: string
+  bankName?: string
+  referenceType: string
+  referenceId: string
+  description: string
+  amount: number
+  transactionDate: string
+  paymentMethod: string
+  receiptNumber: string
+  notes: string
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface FinanceSummary {
+  totalIncome: number
+  totalExpense: number
+  netProfit: number
+  byCategory: { categoryId: string; categoryName: string; color: string; type: string; total: number }[]
+  byMonth: { month: string; income: number; expense: number; net: number }[]
+}
+
+export interface FinanceDashboardStats {
+  todayIncome: number
+  todayExpense: number
+  monthIncome: number
+  monthExpense: number
+  monthNet: number
+  yearIncome: number
+  yearExpense: number
+  yearNet: number
+  recentTransactions: FinanceTransaction[]
+  monthlyTrend: { month: string; income: number; expense: number; net: number }[]
+}
+
+export interface PaymentRecord {
+  id: string
+  tenantId: string
+  referenceType: string
+  referenceId: string
+  customerName: string
+  amount: number
+  paymentMethod: string
+  bankAccountId: string
+  bankName?: string
+  receiptNumber: string
+  notes: string
+  status: string
+  paymentDate: string
+  createdBy: string
+  createdAt: string
+}
+
+export interface DailySettlement {
+  id: string
+  tenantId: string
+  settlementDate: string
+  cashTotal: number
+  transferTotal: number
+  creditCardTotal: number
+  qrTotal: number
+  otherTotal: number
+  grandTotal: number
+  notes: string
+  status: string
+  closedBy: string
+  closedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export const financeCategoryApi = {
+  list: (type?: string) => {
+    const params = new URLSearchParams()
+    if (type) params.set("type", type)
+    const q = params.toString()
+    return request<FinanceCategory[]>(`/api/finance-categories${q ? "?" + q : ""}`)
+  },
+  get: (id: string) => request<FinanceCategory>(`/api/finance-categories/${id}`),
+  create: (data: { name: string; type: string; color?: string; icon?: string }) =>
+    request<FinanceCategory>("/api/finance-categories", { method: "POST", body: data }),
+  update: (id: string, data: Partial<FinanceCategory>) =>
+    request<FinanceCategory>(`/api/finance-categories/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/finance-categories/${id}`, { method: "DELETE" }),
+}
+
+export const bankAccountApi = {
+  list: () => request<BankAccount[]>("/api/bank-accounts"),
+  get: (id: string) => request<BankAccount>(`/api/bank-accounts/${id}`),
+  create: (data: { name: string; bankName?: string; accountNumber?: string; accountType?: string; balance?: number; isDefault?: boolean }) =>
+    request<BankAccount>("/api/bank-accounts", { method: "POST", body: data }),
+  update: (id: string, data: Partial<BankAccount>) =>
+    request<BankAccount>(`/api/bank-accounts/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/bank-accounts/${id}`, { method: "DELETE" }),
+}
+
+export const financeApi = {
+  list: (params?: { type?: string; startDate?: string; endDate?: string; categoryId?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.type) query.set("type", params.type)
+    if (params?.startDate) query.set("startDate", params.startDate)
+    if (params?.endDate) query.set("endDate", params.endDate)
+    if (params?.categoryId) query.set("categoryId", params.categoryId)
+    const q = query.toString()
+    return request<FinanceTransaction[]>(`/api/finance${q ? "?" + q : ""}`)
+  },
+  get: (id: string) => request<FinanceTransaction>(`/api/finance/${id}`),
+  create: (data: {
+    type: string; categoryId?: string; bankAccountId?: string; referenceType?: string;
+    referenceId?: string; description: string; amount: number; transactionDate?: string;
+    paymentMethod?: string; notes?: string
+  }) => request<FinanceTransaction>("/api/finance", { method: "POST", body: data }),
+  update: (id: string, data: Partial<FinanceTransaction>) =>
+    request<FinanceTransaction>(`/api/finance/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/finance/${id}`, { method: "DELETE" }),
+  summary: (startDate?: string, endDate?: string) => {
+    const query = new URLSearchParams()
+    if (startDate) query.set("startDate", startDate)
+    if (endDate) query.set("endDate", endDate)
+    const q = query.toString()
+    return request<FinanceSummary>(`/api/finance/summary${q ? "?" + q : ""}`)
+  },
+  dashboard: () => request<FinanceDashboardStats>("/api/finance/dashboard"),
+}
+
+export const paymentApi = {
+  list: (params?: { startDate?: string; endDate?: string; method?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.startDate) query.set("startDate", params.startDate)
+    if (params?.endDate) query.set("endDate", params.endDate)
+    if (params?.method) query.set("method", params.method)
+    const q = query.toString()
+    return request<PaymentRecord[]>(`/api/payments${q ? "?" + q : ""}`)
+  },
+  get: (id: string) => request<PaymentRecord>(`/api/payments/${id}`),
+  create: (data: {
+    referenceType?: string; referenceId?: string; customerName?: string;
+    amount: number; paymentMethod?: string; bankAccountId?: string; notes?: string
+  }) => request<PaymentRecord>("/api/payments", { method: "POST", body: data }),
+  settlement: (date?: string) => {
+    const query = new URLSearchParams()
+    if (date) query.set("date", date)
+    const q = query.toString()
+    return request<DailySettlement>(`/api/payments/settlement${q ? "?" + q : ""}`)
+  },
+  closeSettlement: (date: string, notes?: string) =>
+    request<DailySettlement>("/api/payments/settlement/close", { method: "POST", body: { date, notes } }),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -1937,4 +2124,8 @@ export default {
   spaMembership: spaMembershipApi,
   spaPackage: spaPackageApi,
   spaReview: spaReviewApi,
+  financeCategory: financeCategoryApi,
+  bankAccount: bankAccountApi,
+  finance: financeApi,
+  payment: paymentApi,
 }

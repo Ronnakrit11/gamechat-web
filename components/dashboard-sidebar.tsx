@@ -36,6 +36,9 @@ import {
   DoorOpen,
   CreditCard,
   Star,
+  Landmark,
+  Wallet,
+  Receipt,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -161,6 +164,17 @@ const navSections = [
       { title: "เเพคเกจ", url: "/packages", icon: Store, ownerOnly: true },
       { title: "สินค้า", url: "/products", icon: ShoppingBag, ownerOnly: true },
       { title: "เอกสาร", url: "/documents", icon: FileText, ownerOnly: true },
+    ],
+  },
+  {
+    label: "ERP",
+    items: [
+      { title: "ERP Dashboard", url: "/erp-dashboard", icon: Activity, ownerOnly: true },
+      { title: "รายรับ-รายจ่าย", url: "/erp-finance", icon: Receipt, ownerOnly: true },
+      { title: "ชำระเงิน", url: "/erp-payments", icon: CreditCard, ownerOnly: true },
+      { title: "สรุปยอดรายวัน", url: "/erp-settlement", icon: Wallet, ownerOnly: true },
+      { title: "บัญชีธนาคาร", url: "/erp-bank-accounts", icon: Landmark, ownerOnly: true },
+      { title: "หมวดหมู่การเงิน", url: "/erp-categories", icon: BookOpen, ownerOnly: true },
     ],
   },
 ]
