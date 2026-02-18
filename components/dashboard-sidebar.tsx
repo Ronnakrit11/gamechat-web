@@ -145,11 +145,14 @@ const navSections = [
   {
     label: "สปา / นวด",
     items: [
+      { title: "แดชบอร์ดสปา", url: "/spa-dashboard", icon: Activity, ownerOnly: true },
       { title: "จองคิวสปา", url: "/spa-bookings", icon: CalendarDays, ownerOnly: true },
       { title: "เทอราปิสต์", url: "/therapists", icon: UserCircle, ownerOnly: true },
       { title: "บริการสปา", url: "/spa-services", icon: Sparkle, ownerOnly: true },
       { title: "ห้องนวด", url: "/spa-rooms", icon: DoorOpen, ownerOnly: true },
+      { title: "ใบเสร็จ", url: "/spa-billing", icon: CreditCard, ownerOnly: true },
       { title: "สมาชิก / แพ็คเกจ", url: "/spa-memberships", icon: CreditCard, ownerOnly: true },
+      { title: "รีวิว", url: "/spa-reviews", icon: Star, ownerOnly: true },
     ],
   },
   {

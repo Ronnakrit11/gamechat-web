@@ -28,6 +28,7 @@ import { inboxApi, tagApi, paymentStatusApi, type Tag, type PaymentStatus, type 
 import { ConversationTagSelector } from "@/components/conversation-tag-selector"
 import { CustomerInfoPanel } from "@/components/customer-info-panel"
 import { PatientInfoPanel } from "@/components/patient-info-panel"
+import { SpaCustomerPanel } from "@/components/spa-customer-panel"
 import { CreateDocumentDialog } from "@/components/create-document-dialog"
 import { ChatBookingDialog } from "@/components/chat-booking-dialog"
 import { toast } from "sonner"
@@ -75,6 +76,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
   const [customerInfoForDoc, setCustomerInfoForDoc] = React.useState<{phone: string; email: string; address: string}>({phone: "", email: "", address: ""})
   const [showBookingDialog, setShowBookingDialog] = React.useState(false)
   const [showPatientInfo, setShowPatientInfo] = React.useState(false)
+  const [showSpaInfo, setShowSpaInfo] = React.useState(false)
   const [showProfileDialog, setShowProfileDialog] = React.useState(false)
   const [profileCustomerInfo, setProfileCustomerInfo] = React.useState<CustomerInfo | null>(null)
   const [isLoadingProfile, setIsLoadingProfile] = React.useState(false)
@@ -674,16 +676,25 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
             variant={showPatientInfo ? "default" : "ghost"}
             size="icon"
             className={`h-8 w-8 hidden sm:inline-flex ${showPatientInfo ? "bg-green-600 hover:bg-green-700 text-white" : ""}`}
-            onClick={() => { setShowPatientInfo(!showPatientInfo); if (!showPatientInfo) setShowCustomerInfo(false) }}
+            onClick={() => { setShowPatientInfo(!showPatientInfo); if (!showPatientInfo) { setShowCustomerInfo(false); setShowSpaInfo(false) } }}
             title={showPatientInfo ? "ปิดข้อมูลคนไข้" : "ดูข้อมูลคนไข้"}
           >
             <Stethoscope className="h-4 w-4" />
           </Button>
           <Button
+            variant={showSpaInfo ? "default" : "ghost"}
+            size="icon"
+            className={`h-8 w-8 hidden sm:inline-flex ${showSpaInfo ? "bg-purple-600 hover:bg-purple-700 text-white" : ""}`}
+            onClick={() => { setShowSpaInfo(!showSpaInfo); if (!showSpaInfo) { setShowCustomerInfo(false); setShowPatientInfo(false) } }}
+            title={showSpaInfo ? "ปิดข้อมูลสปา" : "ดูข้อมูลสปา"}
+          >
+            <Sparkles className="h-4 w-4" />
+          </Button>
+          <Button
             variant={showCustomerInfo ? "default" : "ghost"}
             size="icon"
             className={`h-8 w-8 hidden sm:inline-flex ${showCustomerInfo ? "bg-blue-600 hover:bg-blue-700 text-white" : ""}`}
-            onClick={() => { setShowCustomerInfo(!showCustomerInfo); if (!showCustomerInfo) setShowPatientInfo(false) }}
+            onClick={() => { setShowCustomerInfo(!showCustomerInfo); if (!showCustomerInfo) { setShowPatientInfo(false); setShowSpaInfo(false) } }}
             title={showCustomerInfo ? "ปิดข้อมูลลูกค้า" : "ดูข้อมูลลูกค้า"}
           >
             <UserCircle className="h-4 w-4" />
@@ -933,6 +944,12 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     {showPatientInfo && !isMobile && (
       <div className="w-[300px] shrink-0">
         <PatientInfoPanel conversation={conversation} />
+      </div>
+    )}
+    {/* Spa Info Sidebar */}
+    {showSpaInfo && !isMobile && (
+      <div className="w-[300px] shrink-0">
+        <SpaCustomerPanel conversation={conversation} />
       </div>
     )}
     {/* Customer Info Sidebar */}

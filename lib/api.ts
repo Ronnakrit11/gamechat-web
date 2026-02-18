@@ -1823,6 +1823,32 @@ export const spaRoomApi = {
   delete: (id: string) => request<void>(`/api/spa-rooms/${id}`, { method: "DELETE" }),
 }
 
+export interface SpaDashboardStats {
+  todayBookings: number
+  todayCompleted: number
+  todayWaiting: number
+  todayRevenue: number
+  monthRevenue: number
+  monthBookings: number
+  activeTherapists: number
+  activeRooms: number
+  activePackages: number
+  avgRating: number
+  totalReviews: number
+}
+
+export interface SpaPopularService {
+  serviceName: string
+  count: number
+  revenue: number
+}
+
+export interface SpaTopTherapist {
+  therapistName: string
+  count: number
+  avgRating: number
+}
+
 export const spaBookingApi = {
   list: (date?: string, conversationId?: string) => {
     const params = new URLSearchParams()
@@ -1837,6 +1863,7 @@ export const spaBookingApi = {
   updateStatus: (id: string, status: string) => request<{ success: boolean }>(`/api/spa-bookings/${id}/status`, { method: "PUT", body: { status } }),
   delete: (id: string) => request<void>(`/api/spa-bookings/${id}`, { method: "DELETE" }),
   todayStats: () => request<{ total: number; completed: number; waiting: number }>("/api/spa-bookings/today-stats"),
+  dashboard: () => request<{ stats: SpaDashboardStats; popularServices: SpaPopularService[]; topTherapists: SpaTopTherapist[] }>("/api/spa-bookings/dashboard"),
 }
 
 export const spaBillingApi = {
