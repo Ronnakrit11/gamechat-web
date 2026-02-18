@@ -1534,6 +1534,32 @@ export const clinicServiceApi = {
   delete: (id: string) => request<void>(`/api/clinic-services/${id}`, { method: "DELETE" }),
 }
 
+export interface MonthlyStats {
+  month: string
+  totalPatients: number
+  newPatients: number
+  totalAppointments: number
+  completedAppointments: number
+  cancelledAppointments: number
+  totalRevenue: number
+}
+
+export interface PopularService {
+  serviceId: string
+  serviceName: string
+  count: number
+  revenue: number
+}
+
+export interface DashboardStats {
+  monthly: MonthlyStats[]
+  popularServices: PopularService[]
+  todayRevenue: number
+  monthRevenue: number
+  totalPatients: number
+  activeDoctors: number
+}
+
 export const appointmentApi = {
   list: (date?: string, patientId?: string) => {
     const params = new URLSearchParams()
@@ -1547,6 +1573,24 @@ export const appointmentApi = {
   updateStatus: (id: string, status: string) => request<{ success: boolean }>(`/api/appointments/${id}/status`, { method: "PUT", body: { status } }),
   delete: (id: string) => request<void>(`/api/appointments/${id}`, { method: "DELETE" }),
   getTodayStats: () => request<{ total: number; completed: number; waiting: number }>("/api/appointments/today-stats"),
+  getDashboardStats: () => request<DashboardStats>("/api/appointments/dashboard-stats"),
+}
+
+export interface BillingInvoice {
+  id: string
+  tenantId: string
+  treatmentId: string
+  patientName: string
+  doctorName: string
+  documentNumber: string
+  items: { name: string; quantity: number; unitPrice: number; total: number }[]
+  subtotal: number
+  vatRate: number
+  vatAmount: number
+  total: number
+  notes: string
+  status: string
+  createdAt: string
 }
 
 export const treatmentApi = {
@@ -1560,6 +1604,8 @@ export const treatmentApi = {
     request<TreatmentImage>(`/api/treatments/${treatmentId}/images`, { method: "POST", body: data }),
   deleteImage: (treatmentId: string, imageId: string) =>
     request<void>(`/api/treatments/${treatmentId}/images/${imageId}`, { method: "DELETE" }),
+  generateInvoice: (treatmentId: string, vatRate?: number) =>
+    request<BillingInvoice>(`/api/treatments/${treatmentId}/invoice`, { method: "POST", body: { vatRate: vatRate ?? 7 } }),
 }
 
 export const medicationApi = {

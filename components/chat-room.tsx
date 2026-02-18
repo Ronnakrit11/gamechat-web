@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Send, Paperclip, Smile, MoreVertical, Phone, Video, Loader2, ArrowLeft, Sparkles, Mic, MicOff, Languages, Bot, ShoppingCart, UserCircle, Pencil, Check, X, FileText, MessageSquare, Facebook, Store, CalendarDays } from "lucide-react"
+import { Send, Paperclip, Smile, MoreVertical, Phone, Video, Loader2, ArrowLeft, Sparkles, Mic, MicOff, Languages, Bot, ShoppingCart, UserCircle, Pencil, Check, X, FileText, MessageSquare, Facebook, Store, CalendarDays, Stethoscope } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -27,6 +27,7 @@ import { useInboxStore, type Conversation, type Message } from "@/store/inbox.st
 import { inboxApi, tagApi, paymentStatusApi, type Tag, type PaymentStatus, type CustomerInfo } from "@/lib/api"
 import { ConversationTagSelector } from "@/components/conversation-tag-selector"
 import { CustomerInfoPanel } from "@/components/customer-info-panel"
+import { PatientInfoPanel } from "@/components/patient-info-panel"
 import { CreateDocumentDialog } from "@/components/create-document-dialog"
 import { ChatBookingDialog } from "@/components/chat-booking-dialog"
 import { toast } from "sonner"
@@ -73,6 +74,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
   const [showDocumentDialog, setShowDocumentDialog] = React.useState(false)
   const [customerInfoForDoc, setCustomerInfoForDoc] = React.useState<{phone: string; email: string; address: string}>({phone: "", email: "", address: ""})
   const [showBookingDialog, setShowBookingDialog] = React.useState(false)
+  const [showPatientInfo, setShowPatientInfo] = React.useState(false)
   const [showProfileDialog, setShowProfileDialog] = React.useState(false)
   const [profileCustomerInfo, setProfileCustomerInfo] = React.useState<CustomerInfo | null>(null)
   const [isLoadingProfile, setIsLoadingProfile] = React.useState(false)
@@ -669,10 +671,19 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
             <CalendarDays className="h-4 w-4" />
           </Button>
           <Button
+            variant={showPatientInfo ? "default" : "ghost"}
+            size="icon"
+            className={`h-8 w-8 hidden sm:inline-flex ${showPatientInfo ? "bg-green-600 hover:bg-green-700 text-white" : ""}`}
+            onClick={() => { setShowPatientInfo(!showPatientInfo); if (!showPatientInfo) setShowCustomerInfo(false) }}
+            title={showPatientInfo ? "ปิดข้อมูลคนไข้" : "ดูข้อมูลคนไข้"}
+          >
+            <Stethoscope className="h-4 w-4" />
+          </Button>
+          <Button
             variant={showCustomerInfo ? "default" : "ghost"}
             size="icon"
             className={`h-8 w-8 hidden sm:inline-flex ${showCustomerInfo ? "bg-blue-600 hover:bg-blue-700 text-white" : ""}`}
-            onClick={() => setShowCustomerInfo(!showCustomerInfo)}
+            onClick={() => { setShowCustomerInfo(!showCustomerInfo); if (!showCustomerInfo) setShowPatientInfo(false) }}
             title={showCustomerInfo ? "ปิดข้อมูลลูกค้า" : "ดูข้อมูลลูกค้า"}
           >
             <UserCircle className="h-4 w-4" />
@@ -918,6 +929,12 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
         </div>
       </div>
     </div>
+    {/* Patient Info Sidebar */}
+    {showPatientInfo && !isMobile && (
+      <div className="w-[300px] shrink-0">
+        <PatientInfoPanel conversation={conversation} />
+      </div>
+    )}
     {/* Customer Info Sidebar */}
     {showCustomerInfo && !isMobile && (
       <div className="w-[300px] shrink-0">
