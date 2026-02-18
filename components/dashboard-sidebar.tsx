@@ -31,6 +31,11 @@ import {
   Pill,
   Briefcase,
   Activity,
+  UserCircle,
+  Sparkle,
+  DoorOpen,
+  CreditCard,
+  Star,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -135,6 +140,16 @@ const navSections = [
       { title: "แพทย์", url: "/doctors", icon: Stethoscope, ownerOnly: true },
       { title: "บริการ/หัตถการ", url: "/clinic-services", icon: Briefcase, ownerOnly: true },
       { title: "คลังยา", url: "/medications", icon: Pill, ownerOnly: true },
+    ],
+  },
+  {
+    label: "สปา / นวด",
+    items: [
+      { title: "จองคิวสปา", url: "/spa-bookings", icon: CalendarDays, ownerOnly: true },
+      { title: "เทอราปิสต์", url: "/therapists", icon: UserCircle, ownerOnly: true },
+      { title: "บริการสปา", url: "/spa-services", icon: Sparkle, ownerOnly: true },
+      { title: "ห้องนวด", url: "/spa-rooms", icon: DoorOpen, ownerOnly: true },
+      { title: "สมาชิก / แพ็คเกจ", url: "/spa-memberships", icon: CreditCard, ownerOnly: true },
     ],
   },
   {

@@ -1631,6 +1631,245 @@ export const prescriptionApi = {
   dispense: (id: string) => request<{ success: boolean }>(`/api/prescriptions/${id}/dispense`, { method: "POST" }),
 }
 
+// =============================================
+// Spa & Massage Module
+// =============================================
+
+export interface Therapist {
+  id: string
+  tenantId: string
+  name: string
+  nickname: string
+  phone: string
+  email: string
+  avatarUrl: string
+  specialties: string[]
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TherapistSchedule {
+  id: string
+  therapistId: string
+  dayOfWeek: number
+  startTime: string
+  endTime: string
+  isAvailable: boolean
+  createdAt: string
+}
+
+export interface SpaService {
+  id: string
+  tenantId: string
+  name: string
+  description: string
+  category: string
+  price: number
+  durationMinutes: number
+  imageUrl: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SpaRoom {
+  id: string
+  tenantId: string
+  name: string
+  roomType: string
+  capacity: number
+  status: string
+  notes: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SpaBooking {
+  id: string
+  tenantId: string
+  customerName: string
+  customerPhone: string
+  conversationId: string
+  serviceId: string
+  therapistId: string
+  roomId: string
+  bookingDate: string
+  startTime: string
+  endTime: string
+  status: string
+  notes: string
+  isWalkin: boolean
+  queueNumber: number
+  serviceName?: string
+  therapistName?: string
+  roomName?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SpaBilling {
+  id: string
+  tenantId: string
+  bookingId: string
+  customerName: string
+  receiptNumber: string
+  subtotal: number
+  discountAmount: number
+  discountNote: string
+  vatRate: number
+  vatAmount: number
+  total: number
+  paymentMethod: string
+  status: string
+  notes: string
+  items?: SpaBillingItem[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SpaBillingItem {
+  id: string
+  billingId: string
+  name: string
+  quantity: number
+  unitPrice: number
+  total: number
+  createdAt: string
+}
+
+export interface SpaMembership {
+  id: string
+  tenantId: string
+  name: string
+  tier: string
+  discountPercent: number
+  description: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SpaMemberPackage {
+  id: string
+  tenantId: string
+  customerName: string
+  customerPhone: string
+  conversationId: string
+  membershipId: string
+  packageName: string
+  packageType: string
+  totalCredits: number
+  usedCredits: number
+  remainingCredits: number
+  totalSessions: number
+  usedSessions: number
+  remainingSessions: number
+  price: number
+  expiresAt: string | null
+  status: string
+  membershipName?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SpaPackageUsage {
+  id: string
+  packageId: string
+  bookingId: string
+  amount: number
+  sessionsUsed: number
+  note: string
+  createdAt: string
+}
+
+export interface SpaReview {
+  id: string
+  tenantId: string
+  bookingId: string
+  therapistId: string
+  conversationId: string
+  customerName: string
+  rating: number
+  comment: string
+  therapistName?: string
+  createdAt: string
+}
+
+export const therapistApi = {
+  list: () => request<Therapist[]>("/api/therapists"),
+  get: (id: string) => request<Therapist>(`/api/therapists/${id}`),
+  create: (data: Partial<Therapist>) => request<Therapist>("/api/therapists", { method: "POST", body: data }),
+  update: (id: string, data: Partial<Therapist>) => request<Therapist>(`/api/therapists/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/therapists/${id}`, { method: "DELETE" }),
+  getSchedules: (id: string) => request<TherapistSchedule[]>(`/api/therapists/${id}/schedules`),
+  setSchedule: (id: string, data: Partial<TherapistSchedule>) => request<{ success: boolean }>(`/api/therapists/${id}/schedules`, { method: "POST", body: data }),
+}
+
+export const spaServiceApi = {
+  list: () => request<SpaService[]>("/api/spa-services"),
+  get: (id: string) => request<SpaService>(`/api/spa-services/${id}`),
+  create: (data: Partial<SpaService>) => request<SpaService>("/api/spa-services", { method: "POST", body: data }),
+  update: (id: string, data: Partial<SpaService>) => request<SpaService>(`/api/spa-services/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/spa-services/${id}`, { method: "DELETE" }),
+}
+
+export const spaRoomApi = {
+  list: () => request<SpaRoom[]>("/api/spa-rooms"),
+  get: (id: string) => request<SpaRoom>(`/api/spa-rooms/${id}`),
+  create: (data: Partial<SpaRoom>) => request<SpaRoom>("/api/spa-rooms", { method: "POST", body: data }),
+  update: (id: string, data: Partial<SpaRoom>) => request<SpaRoom>(`/api/spa-rooms/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/spa-rooms/${id}`, { method: "DELETE" }),
+}
+
+export const spaBookingApi = {
+  list: (date?: string, conversationId?: string) => {
+    const params = new URLSearchParams()
+    if (date) params.set("date", date)
+    if (conversationId) params.set("conversationId", conversationId)
+    const q = params.toString()
+    return request<SpaBooking[]>(`/api/spa-bookings${q ? "?" + q : ""}`)
+  },
+  get: (id: string) => request<SpaBooking>(`/api/spa-bookings/${id}`),
+  create: (data: Partial<SpaBooking>) => request<SpaBooking>("/api/spa-bookings", { method: "POST", body: data }),
+  update: (id: string, data: Partial<SpaBooking>) => request<SpaBooking>(`/api/spa-bookings/${id}`, { method: "PUT", body: data }),
+  updateStatus: (id: string, status: string) => request<{ success: boolean }>(`/api/spa-bookings/${id}/status`, { method: "PUT", body: { status } }),
+  delete: (id: string) => request<void>(`/api/spa-bookings/${id}`, { method: "DELETE" }),
+  todayStats: () => request<{ total: number; completed: number; waiting: number }>("/api/spa-bookings/today-stats"),
+}
+
+export const spaBillingApi = {
+  list: () => request<SpaBilling[]>("/api/spa-billing"),
+  get: (id: string) => request<SpaBilling>(`/api/spa-billing/${id}`),
+  create: (data: { bookingId?: string; customerName: string; subtotal: number; discountAmount?: number; discountNote?: string; vatRate?: number; paymentMethod?: string; notes?: string; items?: { name: string; quantity: number; unitPrice: number }[] }) =>
+    request<SpaBilling>("/api/spa-billing", { method: "POST", body: data }),
+  pay: (id: string, paymentMethod: string) => request<{ success: boolean }>(`/api/spa-billing/${id}/pay`, { method: "POST", body: { paymentMethod } }),
+}
+
+export const spaMembershipApi = {
+  list: () => request<SpaMembership[]>("/api/spa-memberships"),
+  get: (id: string) => request<SpaMembership>(`/api/spa-memberships/${id}`),
+  create: (data: Partial<SpaMembership>) => request<SpaMembership>("/api/spa-memberships", { method: "POST", body: data }),
+  update: (id: string, data: Partial<SpaMembership>) => request<SpaMembership>(`/api/spa-memberships/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/spa-memberships/${id}`, { method: "DELETE" }),
+}
+
+export const spaPackageApi = {
+  list: () => request<SpaMemberPackage[]>("/api/spa-packages"),
+  get: (id: string) => request<SpaMemberPackage>(`/api/spa-packages/${id}`),
+  create: (data: Partial<SpaMemberPackage>) => request<SpaMemberPackage>("/api/spa-packages", { method: "POST", body: data }),
+  use: (id: string, data: { credits?: number; sessionsUsed?: number; bookingId?: string; note?: string }) =>
+    request<{ success: boolean }>(`/api/spa-packages/${id}/use`, { method: "POST", body: data }),
+  usage: (id: string) => request<SpaPackageUsage[]>(`/api/spa-packages/${id}/usage`),
+}
+
+export const spaReviewApi = {
+  list: () => request<SpaReview[]>("/api/spa-reviews"),
+  create: (data: Partial<SpaReview>) => request<SpaReview>("/api/spa-reviews", { method: "POST", body: data }),
+  stats: () => request<{ averageRating: number; totalReviews: number }>("/api/spa-reviews/stats"),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -1658,4 +1897,12 @@ export default {
   treatment: treatmentApi,
   medication: medicationApi,
   prescription: prescriptionApi,
+  therapist: therapistApi,
+  spaService: spaServiceApi,
+  spaRoom: spaRoomApi,
+  spaBooking: spaBookingApi,
+  spaBilling: spaBillingApi,
+  spaMembership: spaMembershipApi,
+  spaPackage: spaPackageApi,
+  spaReview: spaReviewApi,
 }
