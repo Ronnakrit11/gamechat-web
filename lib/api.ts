@@ -1883,7 +1883,12 @@ export const spaMembershipApi = {
 }
 
 export const spaPackageApi = {
-  list: () => request<SpaMemberPackage[]>("/api/spa-packages"),
+  list: (conversationId?: string) => {
+    const params = new URLSearchParams()
+    if (conversationId) params.set("conversationId", conversationId)
+    const q = params.toString()
+    return request<SpaMemberPackage[]>(`/api/spa-packages${q ? "?" + q : ""}`)
+  },
   get: (id: string) => request<SpaMemberPackage>(`/api/spa-packages/${id}`),
   create: (data: Partial<SpaMemberPackage>) => request<SpaMemberPackage>("/api/spa-packages", { method: "POST", body: data }),
   use: (id: string, data: { credits?: number; sessionsUsed?: number; bookingId?: string; note?: string }) =>

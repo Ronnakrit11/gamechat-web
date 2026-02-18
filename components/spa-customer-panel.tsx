@@ -31,17 +31,15 @@ export function SpaCustomerPanel({ conversation }: SpaCustomerPanelProps) {
 
   const fetchData = async () => {
     setIsLoading(true)
-    const [bRes, pRes] = await Promise.all([
-      spaBookingApi.list(undefined, conversation.id),
-      spaPackageApi.list(),
-    ])
-    if (bRes.data) setBookings(bRes.data)
-    // Filter packages by conversation customer name match (best effort)
-    if (pRes.data) {
-      const customerName = conversation.customName || conversation.customerName || ""
-      if (customerName) {
-        setPackages(pRes.data.filter(p => p.conversationId === conversation.id || p.customerName.toLowerCase().includes(customerName.toLowerCase())))
-      }
+    try {
+      const [bRes, pRes] = await Promise.all([
+        spaBookingApi.list(undefined, conversation.id),
+        spaPackageApi.list(conversation.id),
+      ])
+      if (bRes.data) setBookings(bRes.data)
+      if (pRes.data) setPackages(pRes.data)
+    } catch {
+      // Prevent permanent loading state on network error
     }
     setIsLoading(false)
   }
