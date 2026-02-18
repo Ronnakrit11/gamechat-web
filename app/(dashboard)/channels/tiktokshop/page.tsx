@@ -123,16 +123,17 @@ export default function TikTokShopChannelsPage() {
     setIsLoading(false)
   }
 
-  const handleAddAccount = async (data: { name: string; appKey: string; appSecret: string }) => {
+  const handleAddAccount = async (data: { name: string; appKey: string; appSecret: string }): Promise<TikTokShopAccount | null> => {
     const response = await tiktokShopApi.create(data)
     if (response.data) {
       setAccounts([...accounts, response.data])
       toast.success("TikTok Shop account added successfully")
       return response.data
-    } else if (response.error) {
-      toast.error(response.error)
-      return null
     }
+    if (response.error) {
+      toast.error(response.error)
+    }
+    return null
   }
 
   const handleDeleteAccount = async (id: string) => {
