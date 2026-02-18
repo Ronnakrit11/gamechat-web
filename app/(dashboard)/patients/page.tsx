@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Plus, Pencil, Trash2, MoreHorizontal, Search, Users, Phone, Mail, AlertTriangle } from "lucide-react"
+import { Plus, Pencil, Trash2, MoreHorizontal, Search, Users, Phone, Mail, AlertTriangle, Eye } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -25,9 +25,11 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
+import { useRouter } from "next/navigation"
 import { patientApi, type Patient } from "@/lib/api"
 
 export default function PatientsPage() {
+  const router = useRouter()
   const [patients, setPatients] = React.useState<Patient[]>([])
   const [search, setSearch] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(true)
@@ -162,7 +164,7 @@ export default function PatientsPage() {
                 </TableRow>
               ) : (
                 patients.map((p) => (
-                  <TableRow key={p.id}>
+                  <TableRow key={p.id} className="cursor-pointer hover:bg-muted/50" onClick={() => router.push(`/patients/${p.id}`)}>
                     <TableCell className="font-medium">{p.firstName} {p.lastName}</TableCell>
                     <TableCell>
                       {p.phone ? <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{p.phone}</span> : "-"}
@@ -182,10 +184,13 @@ export default function PatientsPage() {
                           <Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openEditDialog(p)}>
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.push(`/patients/${p.id}`) }}>
+                            <Eye className="h-4 w-4 mr-2" />ดูข้อมูล
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openEditDialog(p) }}>
                             <Pencil className="h-4 w-4 mr-2" />แก้ไข
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => { setDeletingPatient(p); setIsDeleteDialogOpen(true) }} className="text-destructive">
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setDeletingPatient(p); setIsDeleteDialogOpen(true) }} className="text-destructive">
                             <Trash2 className="h-4 w-4 mr-2" />ลบ
                           </DropdownMenuItem>
                         </DropdownMenuContent>
