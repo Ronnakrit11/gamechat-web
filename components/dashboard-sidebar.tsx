@@ -27,6 +27,10 @@ import {
   ShoppingBag,
   FileText,
   CalendarDays,
+  Stethoscope,
+  Pill,
+  Briefcase,
+  Activity,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -120,6 +124,17 @@ const navSections = [
       { title: "กราฟการทำงาน", url: "/admin-stats", icon: BarChart3, ownerOnly: true },
       { title: "ผู้ดูเเลระบบ", url: "/owner", icon: Crown, ownerOnly: true },
       { title: "เทเลแกรมแจ้งเตือน", url: "/telegram-notify", icon: Bell, ownerOnly: true },
+    ],
+  },
+  {
+    label: "คลินิก",
+    items: [
+      { title: "แดชบอร์ดคลินิก", url: "/clinic", icon: Activity, ownerOnly: true },
+      { title: "ทะเบียนคนไข้", url: "/patients", icon: Users, ownerOnly: true },
+      { title: "นัดหมาย", url: "/appointments", icon: CalendarDays, ownerOnly: true },
+      { title: "แพทย์", url: "/doctors", icon: Stethoscope, ownerOnly: true },
+      { title: "บริการ/หัตถการ", url: "/clinic-services", icon: Briefcase, ownerOnly: true },
+      { title: "คลังยา", url: "/medications", icon: Pill, ownerOnly: true },
     ],
   },
   {

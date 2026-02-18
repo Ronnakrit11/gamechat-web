@@ -1352,6 +1352,239 @@ export const bookingApi = {
     request<{ slots: FreeSlot[] }>(`/api/bookings/free-slots?date=${date}`),
 }
 
+// =============================================
+// Clinic Module Types & APIs
+// =============================================
+
+export interface Patient {
+  id: string
+  tenantId: string
+  firstName: string
+  lastName: string
+  idCard: string
+  dateOfBirth: string | null
+  gender: string
+  bloodType: string
+  address: string
+  phone: string
+  email: string
+  allergies: string
+  chronicDiseases: string
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Doctor {
+  id: string
+  tenantId: string
+  name: string
+  licenseNumber: string
+  specialty: string
+  phone: string
+  email: string
+  avatarUrl: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ClinicService {
+  id: string
+  tenantId: string
+  name: string
+  description: string
+  category: string
+  price: number
+  durationMinutes: number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Appointment {
+  id: string
+  tenantId: string
+  patientId: string
+  doctorId: string
+  serviceId: string
+  conversationId: string
+  bookingId: string
+  appointmentDate: string
+  startTime: string
+  endTime: string
+  room: string
+  status: string
+  notes: string
+  isWalkin: boolean
+  queueNumber: number
+  patientName?: string
+  doctorName?: string
+  serviceName?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TreatmentRecord {
+  id: string
+  tenantId: string
+  patientId: string
+  doctorId: string
+  appointmentId: string
+  chiefComplaint: string
+  presentIllness: string
+  vitalBp: string
+  vitalHr: number
+  vitalTemp: number
+  vitalRr: number
+  vitalWeight: number
+  vitalHeight: number
+  diagnosis: string
+  icd10Code: string
+  treatmentPlan: string
+  proceduresDone: string
+  notes: string
+  patientName?: string
+  doctorName?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TreatmentImage {
+  id: string
+  treatmentRecordId: string
+  imageUrl: string
+  imageType: string
+  caption: string
+  createdAt: string
+}
+
+export interface Medication {
+  id: string
+  tenantId: string
+  name: string
+  genericName: string
+  unit: string
+  price: number
+  stock: number
+  minStock: number
+  description: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PrescriptionItem {
+  id: string
+  prescriptionId: string
+  medicationId: string
+  medicationName?: string
+  dosage: string
+  frequency: string
+  duration: string
+  quantity: number
+  notes: string
+  createdAt: string
+}
+
+export interface Prescription {
+  id: string
+  tenantId: string
+  treatmentRecordId: string
+  patientId: string
+  doctorId: string
+  status: string
+  notes: string
+  items?: PrescriptionItem[]
+  patientName?: string
+  doctorName?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const patientApi = {
+  list: (search?: string) => {
+    const params = search ? `?search=${encodeURIComponent(search)}` : ""
+    return request<Patient[]>(`/api/patients${params}`)
+  },
+  get: (id: string) => request<Patient>(`/api/patients/${id}`),
+  create: (data: Partial<Patient>) => request<Patient>("/api/patients", { method: "POST", body: data }),
+  update: (id: string, data: Partial<Patient>) => request<Patient>(`/api/patients/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/patients/${id}`, { method: "DELETE" }),
+  linkConversation: (patientId: string, conversationId: string) =>
+    request<{ success: boolean }>(`/api/patients/${patientId}/conversations/${conversationId}`, { method: "POST" }),
+  unlinkConversation: (patientId: string, conversationId: string) =>
+    request<{ success: boolean }>(`/api/patients/${patientId}/conversations/${conversationId}`, { method: "DELETE" }),
+  getByConversation: (conversationId: string) => request<Patient | null>(`/api/inbox/${conversationId}/patient`),
+}
+
+export const doctorApi = {
+  list: () => request<Doctor[]>("/api/doctors"),
+  get: (id: string) => request<Doctor>(`/api/doctors/${id}`),
+  create: (data: Partial<Doctor>) => request<Doctor>("/api/doctors", { method: "POST", body: data }),
+  update: (id: string, data: Partial<Doctor>) => request<Doctor>(`/api/doctors/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/doctors/${id}`, { method: "DELETE" }),
+}
+
+export const clinicServiceApi = {
+  list: () => request<ClinicService[]>("/api/clinic-services"),
+  get: (id: string) => request<ClinicService>(`/api/clinic-services/${id}`),
+  create: (data: Partial<ClinicService>) => request<ClinicService>("/api/clinic-services", { method: "POST", body: data }),
+  update: (id: string, data: Partial<ClinicService>) => request<ClinicService>(`/api/clinic-services/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/clinic-services/${id}`, { method: "DELETE" }),
+}
+
+export const appointmentApi = {
+  list: (date?: string, patientId?: string) => {
+    const params = new URLSearchParams()
+    if (date) params.set("date", date)
+    if (patientId) params.set("patientId", patientId)
+    return request<Appointment[]>(`/api/appointments?${params.toString()}`)
+  },
+  get: (id: string) => request<Appointment>(`/api/appointments/${id}`),
+  create: (data: Partial<Appointment> & { date?: string }) => request<Appointment>("/api/appointments", { method: "POST", body: data }),
+  update: (id: string, data: Partial<Appointment>) => request<Appointment>(`/api/appointments/${id}`, { method: "PUT", body: data }),
+  updateStatus: (id: string, status: string) => request<{ success: boolean }>(`/api/appointments/${id}/status`, { method: "PUT", body: { status } }),
+  delete: (id: string) => request<void>(`/api/appointments/${id}`, { method: "DELETE" }),
+  getTodayStats: () => request<{ total: number; completed: number; waiting: number }>("/api/appointments/today-stats"),
+}
+
+export const treatmentApi = {
+  list: (patientId: string) => request<TreatmentRecord[]>(`/api/treatments?patientId=${patientId}`),
+  get: (id: string) => request<TreatmentRecord>(`/api/treatments/${id}`),
+  create: (data: Partial<TreatmentRecord>) => request<TreatmentRecord>("/api/treatments", { method: "POST", body: data }),
+  update: (id: string, data: Partial<TreatmentRecord>) => request<TreatmentRecord>(`/api/treatments/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/treatments/${id}`, { method: "DELETE" }),
+  listImages: (treatmentId: string) => request<TreatmentImage[]>(`/api/treatments/${treatmentId}/images`),
+  addImage: (treatmentId: string, data: { imageUrl: string; imageType: string; caption: string }) =>
+    request<TreatmentImage>(`/api/treatments/${treatmentId}/images`, { method: "POST", body: data }),
+  deleteImage: (treatmentId: string, imageId: string) =>
+    request<void>(`/api/treatments/${treatmentId}/images/${imageId}`, { method: "DELETE" }),
+}
+
+export const medicationApi = {
+  list: () => request<Medication[]>("/api/medications"),
+  get: (id: string) => request<Medication>(`/api/medications/${id}`),
+  create: (data: Partial<Medication>) => request<Medication>("/api/medications", { method: "POST", body: data }),
+  update: (id: string, data: Partial<Medication>) => request<Medication>(`/api/medications/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/medications/${id}`, { method: "DELETE" }),
+  listLowStock: () => request<Medication[]>("/api/medications/low-stock"),
+  adjustStock: (id: string, delta: number) => request<{ success: boolean }>(`/api/medications/${id}/adjust-stock`, { method: "POST", body: { delta } }),
+}
+
+export const prescriptionApi = {
+  list: (patientId: string) => request<Prescription[]>(`/api/prescriptions?patientId=${patientId}`),
+  get: (id: string) => request<Prescription>(`/api/prescriptions/${id}`),
+  create: (data: {
+    treatmentRecordId: string
+    patientId: string
+    doctorId?: string
+    notes?: string
+    items: { medicationId: string; dosage: string; frequency: string; duration: string; quantity: number; notes?: string }[]
+  }) => request<Prescription>("/api/prescriptions", { method: "POST", body: data }),
+  dispense: (id: string) => request<{ success: boolean }>(`/api/prescriptions/${id}/dispense`, { method: "POST" }),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -1372,4 +1605,11 @@ export default {
   document: documentApi,
   booking: bookingApi,
   google: googleApi,
+  patient: patientApi,
+  doctor: doctorApi,
+  clinicService: clinicServiceApi,
+  appointment: appointmentApi,
+  treatment: treatmentApi,
+  medication: medicationApi,
+  prescription: prescriptionApi,
 }
