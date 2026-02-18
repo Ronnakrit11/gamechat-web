@@ -186,6 +186,13 @@ const navSections = [
       { title: "ตรวจนับสต็อก", url: "/inv-stock-count", icon: BookOpen, ownerOnly: true },
     ],
   },
+  {
+    label: "CRM ลูกค้า",
+    items: [
+      { title: "ลูกค้า CRM", url: "/crm-customers", icon: Users, ownerOnly: true },
+      { title: "Loyalty แต้มสะสม", url: "/crm-loyalty", icon: Star, ownerOnly: true },
+    ],
+  },
 ]
 
 const channels = [

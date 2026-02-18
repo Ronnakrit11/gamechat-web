@@ -2269,6 +2269,190 @@ export const stockCountApi = {
     request<{ success: boolean }>(`/api/stock-counts/${id}/complete`, { method: "POST" }),
 }
 
+// =============================================
+// ERP Module (Phase 4: CRM)
+// =============================================
+
+export interface CrmSegment {
+  id: string
+  tenantId: string
+  name: string
+  description: string
+  color: string
+  isActive: boolean
+  count?: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CrmCustomer {
+  id: string
+  tenantId: string
+  code: string
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  lineId: string
+  gender: string
+  dateOfBirth: string
+  address: string
+  avatarUrl: string
+  segmentId: string
+  segmentName?: string
+  tags: string[]
+  source: string
+  patientId: string
+  spaCustomerId: string
+  conversationId: string
+  loyaltyPoints: number
+  loyaltyTier: string
+  totalSpent: number
+  totalVisits: number
+  lastVisitAt: string | null
+  firstVisitAt: string | null
+  lifetimeValue: number
+  avgOrderValue: number
+  notes: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CrmActivity {
+  id: string
+  tenantId: string
+  customerId: string
+  customerName?: string
+  type: string
+  title: string
+  description: string
+  referenceType: string
+  referenceId: string
+  amount: number
+  createdBy: string
+  createdAt: string
+}
+
+export interface CrmTierCount {
+  tier: string
+  count: number
+}
+
+export interface CrmDashboard {
+  totalCustomers: number
+  newThisMonth: number
+  activeThisMonth: number
+  totalRevenue: number
+  avgLifetimeValue: number
+  topCustomers: CrmCustomer[]
+  segmentBreakdown: CrmSegment[]
+  recentActivities: CrmActivity[]
+  tierBreakdown: CrmTierCount[]
+}
+
+export interface LoyaltyTier {
+  id: string
+  tenantId: string
+  name: string
+  minPoints: number
+  discountPercent: number
+  pointsMultiplier: number
+  color: string
+  benefits: string
+  sortOrder: number
+  memberCount?: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface LoyaltyTransaction {
+  id: string
+  tenantId: string
+  customerId: string
+  customerName?: string
+  type: "earn" | "redeem" | "adjust" | "expire"
+  points: number
+  balanceAfter: number
+  referenceType: string
+  referenceId: string
+  description: string
+  createdBy: string
+  createdAt: string
+}
+
+export const crmSegmentApi = {
+  list: () => request<CrmSegment[]>("/api/crm-segments"),
+  get: (id: string) => request<CrmSegment>(`/api/crm-segments/${id}`),
+  create: (data: { name: string; description?: string; color?: string }) =>
+    request<CrmSegment>("/api/crm-segments", { method: "POST", body: data }),
+  update: (id: string, data: Partial<CrmSegment>) =>
+    request<CrmSegment>(`/api/crm-segments/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/crm-segments/${id}`, { method: "DELETE" }),
+}
+
+export const crmCustomerApi = {
+  list: (params?: { segmentId?: string; tier?: string; search?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.segmentId) query.set("segmentId", params.segmentId)
+    if (params?.tier) query.set("tier", params.tier)
+    if (params?.search) query.set("search", params.search)
+    const q = query.toString()
+    return request<CrmCustomer[]>(`/api/crm-customers${q ? "?" + q : ""}`)
+  },
+  get: (id: string) => request<CrmCustomer>(`/api/crm-customers/${id}`),
+  create: (data: {
+    firstName: string; lastName?: string; email?: string; phone?: string; lineId?: string;
+    gender?: string; dateOfBirth?: string; address?: string; segmentId?: string; tags?: string[]; notes?: string
+  }) => request<CrmCustomer>("/api/crm-customers", { method: "POST", body: data }),
+  update: (id: string, data: Partial<CrmCustomer>) =>
+    request<CrmCustomer>(`/api/crm-customers/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/crm-customers/${id}`, { method: "DELETE" }),
+  dashboard: () => request<CrmDashboard>("/api/crm-customers/dashboard"),
+  addTag: (id: string, tag: string) =>
+    request<{ success: boolean }>(`/api/crm-customers/${id}/tag`, { method: "POST", body: { tag } }),
+  removeTag: (id: string, tag: string) =>
+    request<{ success: boolean }>(`/api/crm-customers/${id}/tag`, { method: "DELETE", body: { tag } }),
+}
+
+export const crmActivityApi = {
+  list: (params?: { customerId?: string; type?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.customerId) query.set("customerId", params.customerId)
+    if (params?.type) query.set("type", params.type)
+    const q = query.toString()
+    return request<CrmActivity[]>(`/api/crm-activities${q ? "?" + q : ""}`)
+  },
+  create: (data: { customerId: string; type: string; title: string; description?: string; amount?: number }) =>
+    request<CrmActivity>("/api/crm-activities", { method: "POST", body: data }),
+}
+
+export const loyaltyTierApi = {
+  list: () => request<LoyaltyTier[]>("/api/crm-tiers"),
+  get: (id: string) => request<LoyaltyTier>(`/api/crm-tiers/${id}`),
+  create: (data: { name: string; minPoints: number; discountPercent?: number; pointsMultiplier?: number; color?: string; benefits?: string; sortOrder?: number }) =>
+    request<LoyaltyTier>("/api/crm-tiers", { method: "POST", body: data }),
+  update: (id: string, data: Partial<LoyaltyTier>) =>
+    request<LoyaltyTier>(`/api/crm-tiers/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/crm-tiers/${id}`, { method: "DELETE" }),
+}
+
+export const loyaltyApi = {
+  list: (params?: { customerId?: string; type?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.customerId) query.set("customerId", params.customerId)
+    if (params?.type) query.set("type", params.type)
+    const q = query.toString()
+    return request<LoyaltyTransaction[]>(`/api/crm-loyalty${q ? "?" + q : ""}`)
+  },
+  earn: (data: { customerId: string; points: number; referenceType?: string; referenceId?: string; description?: string }) =>
+    request<LoyaltyTransaction>("/api/crm-loyalty/earn", { method: "POST", body: data }),
+  redeem: (data: { customerId: string; points: number; description?: string }) =>
+    request<LoyaltyTransaction>("/api/crm-loyalty/redeem", { method: "POST", body: data }),
+  adjust: (data: { customerId: string; points: number; description?: string }) =>
+    request<LoyaltyTransaction>("/api/crm-loyalty/adjust", { method: "POST", body: data }),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -2312,4 +2496,9 @@ export default {
   inventory: inventoryApi,
   stockMovement: stockMovementApi,
   stockCount: stockCountApi,
+  crmSegment: crmSegmentApi,
+  crmCustomer: crmCustomerApi,
+  crmActivity: crmActivityApi,
+  loyaltyTier: loyaltyTierApi,
+  loyalty: loyaltyApi,
 }
