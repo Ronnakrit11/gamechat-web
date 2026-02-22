@@ -2453,6 +2453,130 @@ export const loyaltyApi = {
     request<LoyaltyTransaction>("/api/crm-loyalty/adjust", { method: "POST", body: data }),
 }
 
+// =============================================
+// Course Bundle & Doctor Fee
+// =============================================
+
+export interface CourseBundleItem {
+  id: string
+  bundleId: string
+  serviceId: string
+  serviceName?: string
+  sessions: number
+  doctorFeePerSession: number
+  doctorFeeType: string
+  sortOrder: number
+}
+
+export interface CourseBundle {
+  id: string
+  tenantId: string
+  name: string
+  description: string
+  originalPrice: number
+  sellingPrice: number
+  totalSessions: number
+  validityDays: number
+  isActive: boolean
+  items?: CourseBundleItem[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CoursePurchase {
+  id: string
+  tenantId: string
+  bundleId: string
+  bundleName?: string
+  patientId: string
+  patientName?: string
+  purchaseNumber: string
+  pricePaid: number
+  totalSessions: number
+  usedSessions: number
+  remainingSessions: number
+  status: string
+  purchasedAt: string
+  expiresAt: string | null
+  notes: string
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CourseUsageLog {
+  id: string
+  tenantId: string
+  purchaseId: string
+  bundleItemId: string
+  serviceId: string
+  serviceName: string
+  doctorId: string
+  doctorName: string
+  patientId: string
+  patientName?: string
+  doctorFee: number
+  notes: string
+  usedAt: string
+  createdBy: string
+  createdAt: string
+}
+
+export interface DoctorFeeSummary {
+  doctorId: string
+  doctorName: string
+  totalFee: number
+  totalSession: number
+}
+
+export const courseBundleApi = {
+  list: () => request<CourseBundle[]>("/api/course-bundles"),
+  get: (id: string) => request<CourseBundle>(`/api/course-bundles/${id}`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  create: (data: any) =>
+    request<CourseBundle>("/api/course-bundles", { method: "POST", body: data }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  update: (id: string, data: any) =>
+    request<CourseBundle>(`/api/course-bundles/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/course-bundles/${id}`, { method: "DELETE" }),
+}
+
+export const coursePurchaseApi = {
+  list: (params?: { patientId?: string; status?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.patientId) query.set("patientId", params.patientId)
+    if (params?.status) query.set("status", params.status)
+    const q = query.toString()
+    return request<CoursePurchase[]>(`/api/course-purchases${q ? "?" + q : ""}`)
+  },
+  get: (id: string) => request<CoursePurchase>(`/api/course-purchases/${id}`),
+  create: (data: { bundleId: string; patientId: string; pricePaid: number; totalSessions: number; notes?: string }) =>
+    request<CoursePurchase>("/api/course-purchases", { method: "POST", body: data }),
+  use: (id: string, data: { bundleItemId: string; doctorId?: string; notes?: string }) =>
+    request<CourseUsageLog>(`/api/course-purchases/${id}/use`, { method: "POST", body: data }),
+}
+
+export const courseUsageLogApi = {
+  list: (params?: { purchaseId?: string; doctorId?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.purchaseId) query.set("purchaseId", params.purchaseId)
+    if (params?.doctorId) query.set("doctorId", params.doctorId)
+    const q = query.toString()
+    return request<CourseUsageLog[]>(`/api/course-usage-logs${q ? "?" + q : ""}`)
+  },
+}
+
+export const doctorFeeApi = {
+  summary: (params?: { doctorId?: string; dateFrom?: string; dateTo?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.doctorId) query.set("doctorId", params.doctorId)
+    if (params?.dateFrom) query.set("dateFrom", params.dateFrom)
+    if (params?.dateTo) query.set("dateTo", params.dateTo)
+    const q = query.toString()
+    return request<DoctorFeeSummary[]>(`/api/doctor-fees/summary${q ? "?" + q : ""}`)
+  },
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -2501,4 +2625,8 @@ export default {
   crmActivity: crmActivityApi,
   loyaltyTier: loyaltyTierApi,
   loyalty: loyaltyApi,
+  courseBundle: courseBundleApi,
+  coursePurchase: coursePurchaseApi,
+  courseUsageLog: courseUsageLogApi,
+  doctorFee: doctorFeeApi,
 }

@@ -193,6 +193,14 @@ const navSections = [
       { title: "Loyalty แต้มสะสม", url: "/crm-loyalty", icon: Star, ownerOnly: true },
     ],
   },
+  {
+    label: "คอร์ส & ค่ามือ",
+    items: [
+      { title: "คอร์ส/Bundle", url: "/course-bundles", icon: Briefcase, ownerOnly: true },
+      { title: "ซื้อ/ใช้คอร์ส", url: "/course-purchases", icon: Receipt, ownerOnly: true },
+      { title: "สรุปค่ามือหมอ", url: "/doctor-fees", icon: Wallet, ownerOnly: true },
+    ],
+  },
 ]
 
 const channels = [
