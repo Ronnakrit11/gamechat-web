@@ -505,7 +505,7 @@ export default function BookingsPage() {
                   return (
                     <div
                       key={dayIdx}
-                      className={`border-l p-0.5 relative ${isToday ? "bg-primary/5" : ""} hover:bg-muted/50 cursor-pointer`}
+                      className={`border-l p-0.5 relative overflow-hidden min-w-0 ${isToday ? "bg-primary/5" : ""} hover:bg-muted/50 cursor-pointer`}
                       onClick={() => {
                         if (dayItems.length === 0) {
                           const dateStr = toDateStr(date)
@@ -520,14 +520,14 @@ export default function BookingsPage() {
                       {dayItems.map((item) => (
                         <div
                           key={item.id}
-                          className="rounded px-1.5 py-0.5 text-xs text-white truncate cursor-pointer mb-0.5 flex items-center gap-1"
+                          className="rounded px-1.5 py-0.5 text-xs text-white cursor-pointer mb-0.5 flex items-center gap-1 overflow-hidden max-w-full"
                           style={{ backgroundColor: getItemColor(item) }}
                           onClick={(e) => {
                             e.stopPropagation()
                             setSelectedItem(item)
                           }}
                         >
-                          {getSourceIcon(item.source)}
+                          <span className="flex-shrink-0">{getSourceIcon(item.source)}</span>
                           <span className="truncate">{item.title}</span>
                         </div>
                       ))}

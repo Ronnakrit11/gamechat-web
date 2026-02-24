@@ -239,7 +239,7 @@ export function ChatBookingDialog({
 
       const svcName = spaServices.find(s => s.id === selectedSpaService)?.name || "สปา"
       await bookingApi.create({
-        title: `[สปา] ${svcName} - ${customerName}`,
+        title: `${svcName} - ${customerName}`,
         description,
         customerName,
         startTime: selectedSlot.startTime,
@@ -268,7 +268,7 @@ export function ChatBookingDialog({
 
       const carLabel = car ? `${car.brand} ${car.model}` : "รถ"
       await bookingApi.create({
-        title: `[โชว์รูม] จอง ${carLabel} - ${customerName}`,
+        title: `${carLabel} - ${customerName}`,
         description,
         customerName,
         startTime: selectedSlot.startTime,
