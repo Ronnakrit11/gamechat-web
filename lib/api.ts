@@ -1398,6 +1398,8 @@ export interface ClinicService {
   category: string
   price: number
   durationMinutes: number
+  doctorFee: number
+  doctorFeeType: string
   isActive: boolean
   createdAt: string
   updatedAt: string

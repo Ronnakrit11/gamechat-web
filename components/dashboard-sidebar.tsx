@@ -152,6 +152,7 @@ const navSections = [
       { title: "ห้องตรวจ", url: "/examination-rooms", icon: DoorOpen, ownerOnly: true },
       { title: "บริการ/หัตถการ", url: "/clinic-services", icon: Briefcase, ownerOnly: true },
       { title: "คลังยา", url: "/medications", icon: Pill, ownerOnly: true },
+      { title: "OPD วันนี้", url: "/opd-visits", icon: FileText, ownerOnly: true },
     ],
   },
   {

@@ -108,6 +108,36 @@ export default function PatientDetailPage() {
   const formatTime = (t: string) => new Date(t).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })
   const formatPrice = (p: number) => new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" }).format(p)
 
+  // Alert handlers
+  const handleCreateAlert = async () => {
+    if (!alertForm.name) { toast.error("กรุณากรอกชื่อสารที่แพ้/โรค"); return }
+    setIsSaving(true)
+    const res = await allergyAlertApi.create(patientId, alertForm)
+    if (res.error) toast.error("บันทึกไม่สำเร็จ: " + res.error)
+    else { toast.success("บันทึกแจ้งเตือนสำเร็จ"); setShowAlertDialog(false); fetchData() }
+    setIsSaving(false)
+  }
+
+  const handleDeleteAlert = async (alertId: string) => {
+    const res = await allergyAlertApi.delete(patientId, alertId)
+    if (res.error) toast.error("ลบไม่สำเร็จ: " + res.error)
+    else { toast.success("ลบแจ้งเตือนสำเร็จ"); fetchData() }
+  }
+
+  const handleCreateOPDVisit = async () => {
+    const res = await opdVisitApi.create({ patientId, visitType: "new" })
+    if (res.error) toast.error("สร้าง OPD Visit ไม่สำเร็จ: " + res.error)
+    else { router.push(`/opd-visits/${res.data?.id}`) }
+  }
+
+  const severityLabel: Record<string, string> = { mild: "เล็กน้อย", moderate: "ปานกลาง", severe: "รุนแรง", critical: "อันตราย" }
+  const alertTypeLabel: Record<string, string> = { drug_allergy: "แพ้ยา", food_allergy: "แพ้อาหาร", chronic_disease: "โรคประจำตัว", latex_allergy: "แพ้ลาเท็กซ์", other: "อื่นๆ" }
+  const opdStatusLabel: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
+    in_progress: { label: "กำลังตรวจ", variant: "default" },
+    completed: { label: "เสร็จสิ้น", variant: "secondary" },
+    signed: { label: "ลงนามแล้ว", variant: "outline" },
+  }
+
   // Treatment handlers
   const handleCreateTreatment = async () => {
     if (!treatmentForm.chiefComplaint && !treatmentForm.diagnosis) {
@@ -227,34 +257,77 @@ export default function PatientDetailPage() {
           </div>
         </div>
 
-        {/* Alerts */}
-        <div className="flex gap-3">
-          {patient.allergies && (
-            <Card className="border-destructive/50 bg-destructive/5 flex-1">
-              <CardContent className="p-3">
-                <p className="text-sm font-medium text-destructive flex items-center gap-1"><AlertTriangle className="h-4 w-4" />แพ้ยา</p>
-                <p className="text-sm text-destructive/80 mt-1">{patient.allergies}</p>
-              </CardContent>
-            </Card>
-          )}
-          {patient.chronicDiseases && (
-            <Card className="border-orange-300 bg-orange-50 dark:bg-orange-950/20 flex-1">
-              <CardContent className="p-3">
-                <p className="text-sm font-medium text-orange-600 flex items-center gap-1"><Heart className="h-4 w-4" />โรคประจำตัว</p>
-                <p className="text-sm text-orange-600/80 mt-1">{patient.chronicDiseases}</p>
-              </CardContent>
-            </Card>
-          )}
-        </div>
+        {/* Alerts Bar */}
+        {(alerts.filter(a => a.isActive).length > 0 || patient.allergies || patient.chronicDiseases) && (
+          <Card className="border-destructive/50 bg-destructive/5">
+            <CardContent className="p-3">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-sm font-bold text-destructive flex items-center gap-1"><AlertTriangle className="h-4 w-4" />⚠️ แจ้งเตือนสำคัญ</p>
+                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => {
+                  setAlertForm({ alertType: "drug_allergy", name: "", severity: "moderate", reaction: "", notes: "" })
+                  setShowAlertDialog(true)
+                }}><Plus className="h-3 w-3 mr-1" />เพิ่ม</Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {alerts.filter(a => a.isActive).map(a => (
+                  <Badge key={a.id} variant={a.severity === "critical" || a.severity === "severe" ? "destructive" : "outline"} className="text-xs cursor-pointer" onClick={() => handleDeleteAlert(a.id)}>
+                    {alertTypeLabel[a.alertType] || a.alertType}: {a.name} ({severityLabel[a.severity] || a.severity}) {a.reaction && `— ${a.reaction}`}
+                  </Badge>
+                ))}
+                {patient.allergies && alerts.length === 0 && <Badge variant="destructive" className="text-xs">แพ้ยา: {patient.allergies}</Badge>}
+                {patient.chronicDiseases && alerts.length === 0 && <Badge variant="outline" className="text-xs border-orange-400 text-orange-600">โรคประจำตัว: {patient.chronicDiseases}</Badge>}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Tabs */}
         <Tabs defaultValue="treatments" className="space-y-4">
           <TabsList>
+            <TabsTrigger value="opd"><FileText className="h-4 w-4 mr-1" />OPD ({opdVisits.length})</TabsTrigger>
             <TabsTrigger value="treatments"><Stethoscope className="h-4 w-4 mr-1" />การรักษา ({treatments.length})</TabsTrigger>
             <TabsTrigger value="appointments"><Calendar className="h-4 w-4 mr-1" />นัดหมาย ({appointments.length})</TabsTrigger>
             <TabsTrigger value="prescriptions"><Pill className="h-4 w-4 mr-1" />ใบสั่งยา ({prescriptions.length})</TabsTrigger>
             <TabsTrigger value="info"><User className="h-4 w-4 mr-1" />ข้อมูลส่วนตัว</TabsTrigger>
           </TabsList>
+
+          {/* OPD Visits Tab (Timeline) */}
+          <TabsContent value="opd" className="space-y-4">
+            <div className="flex justify-end">
+              <Button onClick={handleCreateOPDVisit}><Plus className="h-4 w-4 mr-2" />เปิด OPD Visit ใหม่</Button>
+            </div>
+            {opdVisits.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">ไม่มีประวัติ OPD</div>
+            ) : (
+              <div className="relative">
+                <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-border" />
+                {opdVisits.map((v) => {
+                  const st = opdStatusLabel[v.status] || { label: v.status, variant: "outline" as const }
+                  return (
+                    <div key={v.id} className="relative pl-10 pb-6">
+                      <div className="absolute left-2.5 top-1 w-3 h-3 rounded-full bg-primary border-2 border-background" />
+                      <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => router.push(`/opd-visits/${v.id}`)}>
+                        <CardContent className="p-4">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-xs text-muted-foreground">{v.visitNumber}</span>
+                              <span className="text-sm font-medium">{v.visitDate}</span>
+                              <Badge variant={st.variant}>{st.label}</Badge>
+                              <Badge variant="outline">{v.visitType === "follow_up" ? "Follow-up" : "ใหม่"}</Badge>
+                            </div>
+                            {v.doctorName && <span className="text-xs text-muted-foreground">{v.doctorName}</span>}
+                          </div>
+                          {v.chiefComplaint && <p className="text-sm mt-1"><span className="text-muted-foreground">CC:</span> {v.chiefComplaint}</p>}
+                          {v.diagnosis && <p className="text-sm"><span className="text-muted-foreground">Dx:</span> {v.diagnosis} {v.icd10Code && <Badge variant="secondary" className="text-xs ml-1">{v.icd10Code}</Badge>}</p>}
+                          {v.doctorFee > 0 && <p className="text-xs text-muted-foreground mt-1">ค่ามือ: {formatPrice(v.doctorFee)} {v.doctorFeeAuto && "(Auto)"}</p>}
+                        </CardContent>
+                      </Card>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </TabsContent>
 
           {/* Treatments Tab */}
           <TabsContent value="treatments" className="space-y-4">
@@ -457,6 +530,59 @@ export default function PatientDetailPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowTreatmentDialog(false)}>ยกเลิก</Button>
             <Button onClick={handleCreateTreatment} disabled={isSaving}>{isSaving ? "กำลังบันทึก..." : "บันทึก"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Alert Dialog */}
+      <Dialog open={showAlertDialog} onOpenChange={setShowAlertDialog}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>เพิ่มแจ้งเตือน</DialogTitle>
+            <DialogDescription>บันทึกข้อมูลแพ้ยา / โรคประจำตัว</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>ประเภท</Label>
+              <Select value={alertForm.alertType} onValueChange={(v) => setAlertForm({ ...alertForm, alertType: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="drug_allergy">แพ้ยา</SelectItem>
+                  <SelectItem value="food_allergy">แพ้อาหาร</SelectItem>
+                  <SelectItem value="chronic_disease">โรคประจำตัว</SelectItem>
+                  <SelectItem value="latex_allergy">แพ้ลาเท็กซ์</SelectItem>
+                  <SelectItem value="other">อื่นๆ</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>ชื่อสารที่แพ้ / โรค *</Label>
+              <Input value={alertForm.name} onChange={(e) => setAlertForm({ ...alertForm, name: e.target.value })} placeholder="เช่น Penicillin, เบาหวาน" />
+            </div>
+            <div className="space-y-2">
+              <Label>ความรุนแรง</Label>
+              <Select value={alertForm.severity} onValueChange={(v) => setAlertForm({ ...alertForm, severity: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="mild">เล็กน้อย</SelectItem>
+                  <SelectItem value="moderate">ปานกลาง</SelectItem>
+                  <SelectItem value="severe">รุนแรง</SelectItem>
+                  <SelectItem value="critical">อันตราย</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>อาการเมื่อแพ้</Label>
+              <Input value={alertForm.reaction} onChange={(e) => setAlertForm({ ...alertForm, reaction: e.target.value })} placeholder="เช่น ผื่น, หายใจลำบาก" />
+            </div>
+            <div className="space-y-2">
+              <Label>หมายเหตุ</Label>
+              <Textarea value={alertForm.notes} onChange={(e) => setAlertForm({ ...alertForm, notes: e.target.value })} rows={2} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAlertDialog(false)}>ยกเลิก</Button>
+            <Button onClick={handleCreateAlert} disabled={isSaving}>{isSaving ? "กำลังบันทึก..." : "บันทึก"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

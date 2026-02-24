@@ -204,7 +204,7 @@ export function ChatBookingDialog({
         doctorId: selectedDoctor || undefined,
         serviceId: selectedService || undefined,
         conversationId,
-        appointmentDate: selectedDate,
+        date: selectedDate,
         startTime: selectedSlot.startTime,
         endTime: selectedSlot.endTime,
         notes: description,
