@@ -71,8 +71,8 @@ export default function ClinicDashboardPage() {
   const maxRev = dashStats ? Math.max(...dashStats.monthly.map(m => m.totalRevenue), 1) : 1
 
   return (
-    <>
-      <header className="bg-background sticky top-0 flex shrink-0 items-center gap-2 border-b p-4">
+    <div className="flex flex-col h-full overflow-auto">
+      <header className="bg-background sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b p-4">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
         <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbPage>แดชบอร์ดคลินิก</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
@@ -151,6 +151,82 @@ export default function ClinicDashboardPage() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Per-Branch Stats */}
+            {branches.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-muted-foreground" />
+                  <h2 className="text-lg font-semibold">แยกตามสาขา</h2>
+                  <Badge variant="secondary" className="text-xs">{branches.length} สาขา</Badge>
+                </div>
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {branches.map((b) => {
+                    const todayPct = b.todayTotal > 0 ? Math.round((b.todayCompleted / b.todayTotal) * 100) : 0
+                    return (
+                      <Card key={b.clinicId} className="relative overflow-hidden">
+                        <div className="absolute top-0 left-0 right-0 h-1 bg-primary/20">
+                          <div className="h-full bg-primary transition-all" style={{ width: `${todayPct}%` }} />
+                        </div>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-sm">
+                            <Building2 className="h-4 w-4 text-primary" />
+                            {b.clinicName}
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          <div className="grid grid-cols-3 gap-3">
+                            <div className="text-center">
+                              <div className="text-lg font-bold">{b.todayTotal}</div>
+                              <p className="text-[10px] text-muted-foreground">นัดวันนี้</p>
+                            </div>
+                            <div className="text-center">
+                              <div className="text-lg font-bold text-green-600">{b.todayCompleted}</div>
+                              <p className="text-[10px] text-muted-foreground">เสร็จแล้ว</p>
+                            </div>
+                            <div className="text-center">
+                              <div className="text-lg font-bold text-orange-500">{b.todayWaiting}</div>
+                              <p className="text-[10px] text-muted-foreground">รอดำเนินการ</p>
+                            </div>
+                          </div>
+                          <Separator />
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="flex items-center gap-2">
+                              <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
+                              <div>
+                                <p className="text-xs font-medium">{b.monthTotal}</p>
+                                <p className="text-[10px] text-muted-foreground">นัดเดือนนี้</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+                              <div>
+                                <p className="text-xs font-medium">{b.monthCompleted}</p>
+                                <p className="text-[10px] text-muted-foreground">เสร็จเดือนนี้</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                              <div>
+                                <p className="text-xs font-medium">{b.totalPatients}</p>
+                                <p className="text-[10px] text-muted-foreground">คนไข้</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Stethoscope className="h-3.5 w-3.5 text-muted-foreground" />
+                              <div>
+                                <p className="text-xs font-medium">{b.activeDoctors}</p>
+                                <p className="text-[10px] text-muted-foreground">แพทย์</p>
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Monthly Charts Row */}
             {dashStats && dashStats.monthly.length > 0 && (
@@ -322,82 +398,6 @@ export default function ClinicDashboardPage() {
               </Card>
             </div>
 
-            {/* Per-Branch Stats */}
-            {branches.length > 0 && (
-              <div className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-muted-foreground" />
-                  <h2 className="text-lg font-semibold">แยกตามสาขา</h2>
-                  <Badge variant="secondary" className="text-xs">{branches.length} สาขา</Badge>
-                </div>
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {branches.map((b) => {
-                    const todayPct = b.todayTotal > 0 ? Math.round((b.todayCompleted / b.todayTotal) * 100) : 0
-                    return (
-                      <Card key={b.clinicId} className="relative overflow-hidden">
-                        <div className="absolute top-0 left-0 right-0 h-1 bg-primary/20">
-                          <div className="h-full bg-primary transition-all" style={{ width: `${todayPct}%` }} />
-                        </div>
-                        <CardHeader className="pb-3">
-                          <CardTitle className="flex items-center gap-2 text-sm">
-                            <Building2 className="h-4 w-4 text-primary" />
-                            {b.clinicName}
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                          <div className="grid grid-cols-3 gap-3">
-                            <div className="text-center">
-                              <div className="text-lg font-bold">{b.todayTotal}</div>
-                              <p className="text-[10px] text-muted-foreground">นัดวันนี้</p>
-                            </div>
-                            <div className="text-center">
-                              <div className="text-lg font-bold text-green-600">{b.todayCompleted}</div>
-                              <p className="text-[10px] text-muted-foreground">เสร็จแล้ว</p>
-                            </div>
-                            <div className="text-center">
-                              <div className="text-lg font-bold text-orange-500">{b.todayWaiting}</div>
-                              <p className="text-[10px] text-muted-foreground">รอดำเนินการ</p>
-                            </div>
-                          </div>
-                          <Separator />
-                          <div className="grid grid-cols-2 gap-3">
-                            <div className="flex items-center gap-2">
-                              <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
-                              <div>
-                                <p className="text-xs font-medium">{b.monthTotal}</p>
-                                <p className="text-[10px] text-muted-foreground">นัดเดือนนี้</p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
-                              <div>
-                                <p className="text-xs font-medium">{b.monthCompleted}</p>
-                                <p className="text-[10px] text-muted-foreground">เสร็จเดือนนี้</p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                              <div>
-                                <p className="text-xs font-medium">{b.totalPatients}</p>
-                                <p className="text-[10px] text-muted-foreground">คนไข้</p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Stethoscope className="h-3.5 w-3.5 text-muted-foreground" />
-                              <div>
-                                <p className="text-xs font-medium">{b.activeDoctors}</p>
-                                <p className="text-[10px] text-muted-foreground">แพทย์</p>
-                              </div>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
             {/* Quick Links */}
             <Card>
               <CardHeader>
@@ -435,6 +435,6 @@ export default function ClinicDashboardPage() {
           </>
         )}
       </div>
-    </>
+    </div>
   )
 }
