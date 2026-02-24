@@ -1534,6 +1534,25 @@ export const clinicServiceApi = {
   delete: (id: string) => request<void>(`/api/clinic-services/${id}`, { method: "DELETE" }),
 }
 
+export interface ExaminationRoom {
+  id: string
+  tenantId: string
+  name: string
+  description: string
+  floor: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const examinationRoomApi = {
+  list: () => request<ExaminationRoom[]>("/api/examination-rooms"),
+  get: (id: string) => request<ExaminationRoom>(`/api/examination-rooms/${id}`),
+  create: (data: Partial<ExaminationRoom>) => request<ExaminationRoom>("/api/examination-rooms", { method: "POST", body: data }),
+  update: (id: string, data: Partial<ExaminationRoom>) => request<ExaminationRoom>(`/api/examination-rooms/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/examination-rooms/${id}`, { method: "DELETE" }),
+}
+
 export interface MonthlyStats {
   month: string
   totalPatients: number

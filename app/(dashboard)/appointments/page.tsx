@@ -21,8 +21,8 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import {
-  appointmentApi, patientApi, doctorApi, clinicServiceApi,
-  type Appointment, type Patient, type Doctor, type ClinicService,
+  appointmentApi, patientApi, doctorApi, clinicServiceApi, examinationRoomApi,
+  type Appointment, type Patient, type Doctor, type ClinicService, type ExaminationRoom,
 } from "@/lib/api"
 
 const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -40,6 +40,7 @@ export default function AppointmentsPage() {
   const [patients, setPatients] = React.useState<Patient[]>([])
   const [doctors, setDoctors] = React.useState<Doctor[]>([])
   const [services, setServices] = React.useState<ClinicService[]>([])
+  const [rooms, setRooms] = React.useState<ExaminationRoom[]>([])
   const [selectedDate, setSelectedDate] = React.useState(new Date().toISOString().split("T")[0])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
@@ -53,18 +54,20 @@ export default function AppointmentsPage() {
 
   const fetchData = async () => {
     setIsLoading(true)
-    const [apptRes, patRes, docRes, svcRes, statsRes] = await Promise.all([
+    const [apptRes, patRes, docRes, svcRes, statsRes, roomRes] = await Promise.all([
       appointmentApi.list(selectedDate),
       patientApi.list(),
       doctorApi.list(),
       clinicServiceApi.list(),
       appointmentApi.getTodayStats(),
+      examinationRoomApi.list(),
     ])
     if (apptRes.data) setAppointments(apptRes.data)
     if (patRes.data) setPatients(patRes.data)
     if (docRes.data) setDoctors(docRes.data)
     if (svcRes.data) setServices(svcRes.data)
     if (statsRes.data) setTodayStats(statsRes.data)
+    if (roomRes.data) setRooms(roomRes.data)
     setIsLoading(false)
   }
 
@@ -293,7 +296,14 @@ export default function AppointmentsPage() {
             </div>
             <div className="space-y-2">
               <Label>ห้องตรวจ</Label>
-              <Input value={formData.room} onChange={(e) => setFormData({ ...formData, room: e.target.value })} placeholder="เช่น ห้อง 1, ห้อง A" />
+              <Select value={formData.room} onValueChange={(v) => setFormData({ ...formData, room: v })}>
+                <SelectTrigger><SelectValue placeholder="เลือกห้องตรวจ" /></SelectTrigger>
+                <SelectContent>
+                  {rooms.filter((r) => r.isActive).map((r) => (
+                    <SelectItem key={r.id} value={r.name}>{r.name}{r.floor ? ` (${r.floor})` : ""}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>หมายเหตุ</Label>

@@ -141,6 +141,7 @@ const navSections = [
       { title: "ทะเบียนคนไข้", url: "/patients", icon: Users, ownerOnly: true },
       { title: "นัดหมาย", url: "/appointments", icon: CalendarDays, ownerOnly: true },
       { title: "แพทย์", url: "/doctors", icon: Stethoscope, ownerOnly: true },
+      { title: "ห้องตรวจ", url: "/examination-rooms", icon: DoorOpen, ownerOnly: true },
       { title: "บริการ/หัตถการ", url: "/clinic-services", icon: Briefcase, ownerOnly: true },
       { title: "คลังยา", url: "/medications", icon: Pill, ownerOnly: true },
     ],
