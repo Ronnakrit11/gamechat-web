@@ -1392,6 +1392,7 @@ export interface Doctor {
 export interface ClinicService {
   id: string
   tenantId: string
+  clinicId: string
   name: string
   description: string
   category: string
@@ -1405,6 +1406,7 @@ export interface ClinicService {
 export interface Appointment {
   id: string
   tenantId: string
+  clinicId: string
   patientId: string
   doctorId: string
   serviceId: string
@@ -1534,9 +1536,36 @@ export const clinicServiceApi = {
   delete: (id: string) => request<void>(`/api/clinic-services/${id}`, { method: "DELETE" }),
 }
 
+export interface Clinic {
+  id: string
+  tenantId: string
+  name: string
+  address: string
+  phone: string
+  logoUrl: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const clinicApi = {
+  list: () => request<Clinic[]>("/api/clinics"),
+  get: (id: string) => request<Clinic>(`/api/clinics/${id}`),
+  create: (data: Partial<Clinic>) => request<Clinic>("/api/clinics", { method: "POST", body: data }),
+  update: (id: string, data: Partial<Clinic>) => request<Clinic>(`/api/clinics/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/clinics/${id}`, { method: "DELETE" }),
+  listDoctors: (id: string) => request<string[]>(`/api/clinics/${id}/doctors`),
+  addDoctor: (id: string, doctorId: string) => request<void>(`/api/clinics/${id}/doctors/${doctorId}`, { method: "POST" }),
+  removeDoctor: (id: string, doctorId: string) => request<void>(`/api/clinics/${id}/doctors/${doctorId}`, { method: "DELETE" }),
+  listPatients: (id: string) => request<string[]>(`/api/clinics/${id}/patients`),
+  addPatient: (id: string, patientId: string) => request<void>(`/api/clinics/${id}/patients/${patientId}`, { method: "POST" }),
+  removePatient: (id: string, patientId: string) => request<void>(`/api/clinics/${id}/patients/${patientId}`, { method: "DELETE" }),
+}
+
 export interface ExaminationRoom {
   id: string
   tenantId: string
+  clinicId: string
   name: string
   description: string
   floor: string

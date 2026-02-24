@@ -24,6 +24,7 @@ import {
   appointmentApi, patientApi, doctorApi, clinicServiceApi, examinationRoomApi,
   type Appointment, type Patient, type Doctor, type ClinicService, type ExaminationRoom,
 } from "@/lib/api"
+import { useClinic } from "@/contexts/clinic-context"
 
 const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   scheduled: { label: "นัดหมาย", variant: "outline" },
@@ -36,6 +37,7 @@ const statusMap: Record<string, { label: string; variant: "default" | "secondary
 }
 
 export default function AppointmentsPage() {
+  const { selectedClinicId } = useClinic()
   const [appointments, setAppointments] = React.useState<Appointment[]>([])
   const [patients, setPatients] = React.useState<Patient[]>([])
   const [doctors, setDoctors] = React.useState<Doctor[]>([])
@@ -91,7 +93,7 @@ export default function AppointmentsPage() {
   const handleSave = async () => {
     if (!formData.date) { toast.error("กรุณาเลือกวันที่"); return }
     setIsSaving(true)
-    const res = await appointmentApi.create(formData)
+    const res = await appointmentApi.create({ ...formData, clinicId: selectedClinicId })
     if (res.error) toast.error("สร้างนัดหมายไม่สำเร็จ: " + res.error)
     else { toast.success("สร้างนัดหมายสำเร็จ"); fetchData(); setIsDialogOpen(false) }
     setIsSaving(false)

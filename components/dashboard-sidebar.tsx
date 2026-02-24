@@ -30,6 +30,7 @@ import {
   Stethoscope,
   Pill,
   Briefcase,
+  Building2,
   Activity,
   UserCircle,
   Sparkle,
@@ -42,6 +43,7 @@ import {
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
+import { ClinicSelector } from "@/components/clinic-selector"
 import {
   Sidebar,
   SidebarContent,
@@ -138,6 +140,7 @@ const navSections = [
     label: "คลินิก",
     items: [
       { title: "แดชบอร์ดคลินิก", url: "/clinic", icon: Activity, ownerOnly: true },
+      { title: "สาขาคลินิก", url: "/clinics", icon: Building2, ownerOnly: true },
       { title: "ทะเบียนคนไข้", url: "/patients", icon: Users, ownerOnly: true },
       { title: "นัดหมาย", url: "/appointments", icon: CalendarDays, ownerOnly: true },
       { title: "แพทย์", url: "/doctors", icon: Stethoscope, ownerOnly: true },
@@ -318,6 +321,7 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
       </SidebarHeader>
 
       <SidebarContent>
+        <ClinicSelector />
         {navSections.map((section) => {
           const filteredItems = section.items.filter((item) => {
             if (item.title === "ข้อความ" && isPackageExpired) return false
