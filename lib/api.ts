@@ -2688,6 +2688,136 @@ export const doctorFeeApi = {
   },
 }
 
+// =============================================
+// Car Showroom & Service Center
+// =============================================
+
+export interface Showroom {
+  id: string; tenantId: string; name: string; address: string; phone: string; logoUrl: string; isActive: boolean; createdAt: string; updatedAt: string
+}
+
+export interface Car {
+  id: string; tenantId: string; showroomId: string; showroomName?: string; brand: string; model: string; year: number; color: string
+  licensePlate: string; vin: string; mileage: number; engineSize: string; fuelType: string; transmission: string
+  costPrice: number; sellingPrice: number; status: string; imageUrl: string; description: string; notes: string
+  createdAt: string; updatedAt: string
+}
+
+export interface CarPart {
+  id: string; tenantId: string; sku: string; name: string; category: string; description: string
+  costPrice: number; sellingPrice: number; currentStock: number; minStock: number; unit: string
+  imageUrl: string; isActive: boolean; createdAt: string; updatedAt: string
+}
+
+export interface CarCustomer {
+  id: string; tenantId: string; firstName: string; lastName: string; phone: string; email: string
+  lineId: string; address: string; notes: string; createdAt: string; updatedAt: string
+}
+
+export interface CarBooking {
+  id: string; tenantId: string; carId: string; carName?: string; customerId: string; customerName?: string
+  bookingNumber: string; deposit: number; totalPrice: number; pickupDate: string | null; status: string
+  notes: string; createdBy: string; createdAt: string; updatedAt: string
+}
+
+export interface ServiceJobItem {
+  id: string; jobId: string; partId: string; partName: string; quantity: number; unitPrice: number; totalPrice: number; isLabor: boolean
+}
+
+export interface ServiceJobLog {
+  id: string; jobId: string; status: string; note: string; createdBy: string; createdAt: string
+}
+
+export interface ServiceJob {
+  id: string; tenantId: string; carId: string; carName?: string; customerId: string; customerName?: string
+  jobNumber: string; jobType: string; title: string; description: string
+  externalPlate: string; externalBrand: string; externalModel: string
+  estimatedPrice: number; actualPrice: number; status: string
+  startedAt: string | null; completedAt: string | null; notes: string; createdBy: string
+  createdAt: string; updatedAt: string; items?: ServiceJobItem[]; logs?: ServiceJobLog[]
+}
+
+export interface CarDashboard {
+  totalCars: number; availableCars: number; reservedCars: number; soldCars: number; serviceCars: number
+  pendingBookings: number; activeJobs: number; totalPartsValue: number; lowStockParts: number; totalCustomers: number
+}
+
+export const showroomApi = {
+  list: () => request<Showroom[]>("/api/showrooms"),
+  get: (id: string) => request<Showroom>(`/api/showrooms/${id}`),
+  create: (data: Partial<Showroom>) => request<Showroom>("/api/showrooms", { method: "POST", body: data }),
+  update: (id: string, data: Partial<Showroom>) => request<Showroom>(`/api/showrooms/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/showrooms/${id}`, { method: "DELETE" }),
+}
+
+export const carApi = {
+  list: (params?: { status?: string; brand?: string }) => {
+    const q = new URLSearchParams()
+    if (params?.status) q.set("status", params.status)
+    if (params?.brand) q.set("brand", params.brand)
+    const qs = q.toString()
+    return request<Car[]>(`/api/cars${qs ? "?" + qs : ""}`)
+  },
+  get: (id: string) => request<Car>(`/api/cars/${id}`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  create: (data: any) => request<Car>("/api/cars", { method: "POST", body: data }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  update: (id: string, data: any) => request<Car>(`/api/cars/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/cars/${id}`, { method: "DELETE" }),
+  updateStatus: (id: string, status: string) => request<void>(`/api/cars/${id}/status`, { method: "PUT", body: { status } }),
+}
+
+export const carPartApi = {
+  list: () => request<CarPart[]>("/api/car-parts"),
+  get: (id: string) => request<CarPart>(`/api/car-parts/${id}`),
+  create: (data: Partial<CarPart>) => request<CarPart>("/api/car-parts", { method: "POST", body: data }),
+  update: (id: string, data: Partial<CarPart>) => request<CarPart>(`/api/car-parts/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/car-parts/${id}`, { method: "DELETE" }),
+  adjustStock: (id: string, quantity: number) => request<void>(`/api/car-parts/${id}/adjust-stock`, { method: "POST", body: { quantity } }),
+}
+
+export const carCustomerApi = {
+  list: () => request<CarCustomer[]>("/api/car-customers"),
+  get: (id: string) => request<CarCustomer>(`/api/car-customers/${id}`),
+  create: (data: Partial<CarCustomer>) => request<CarCustomer>("/api/car-customers", { method: "POST", body: data }),
+  update: (id: string, data: Partial<CarCustomer>) => request<CarCustomer>(`/api/car-customers/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/car-customers/${id}`, { method: "DELETE" }),
+}
+
+export const carBookingApi = {
+  list: (params?: { status?: string }) => {
+    const q = new URLSearchParams()
+    if (params?.status) q.set("status", params.status)
+    const qs = q.toString()
+    return request<CarBooking[]>(`/api/car-bookings${qs ? "?" + qs : ""}`)
+  },
+  get: (id: string) => request<CarBooking>(`/api/car-bookings/${id}`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  create: (data: any) => request<CarBooking>("/api/car-bookings", { method: "POST", body: data }),
+  updateStatus: (id: string, status: string) => request<void>(`/api/car-bookings/${id}/status`, { method: "PUT", body: { status } }),
+}
+
+export const serviceJobApi = {
+  list: (params?: { status?: string; jobType?: string }) => {
+    const q = new URLSearchParams()
+    if (params?.status) q.set("status", params.status)
+    if (params?.jobType) q.set("jobType", params.jobType)
+    const qs = q.toString()
+    return request<ServiceJob[]>(`/api/service-jobs${qs ? "?" + qs : ""}`)
+  },
+  get: (id: string) => request<ServiceJob>(`/api/service-jobs/${id}`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  create: (data: any) => request<ServiceJob>("/api/service-jobs", { method: "POST", body: data }),
+  updateStatus: (id: string, status: string, note?: string) => request<void>(`/api/service-jobs/${id}/status`, { method: "PUT", body: { status, note } }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  addItem: (id: string, data: any) => request<ServiceJobItem>(`/api/service-jobs/${id}/items`, { method: "POST", body: data }),
+  deleteItem: (id: string, itemId: string) => request<void>(`/api/service-jobs/${id}/items/${itemId}`, { method: "DELETE" }),
+}
+
+export const carDashboardApi = {
+  get: () => request<CarDashboard>("/api/car-dashboard"),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -2741,4 +2871,11 @@ export default {
   coursePurchase: coursePurchaseApi,
   courseUsageLog: courseUsageLogApi,
   doctorFee: doctorFeeApi,
+  showroom: showroomApi,
+  car: carApi,
+  carPart: carPartApi,
+  carCustomer: carCustomerApi,
+  carBooking: carBookingApi,
+  serviceJob: serviceJobApi,
+  carDashboard: carDashboardApi,
 }

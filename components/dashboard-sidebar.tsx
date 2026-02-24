@@ -40,6 +40,9 @@ import {
   Landmark,
   Wallet,
   Receipt,
+  Car,
+  Wrench,
+  Package,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -206,6 +209,18 @@ const navSections = [
       { title: "คอร์ส/Bundle", url: "/course-bundles", icon: Briefcase, ownerOnly: true },
       { title: "ซื้อ/ใช้คอร์ส", url: "/course-purchases", icon: Receipt, ownerOnly: true },
       { title: "สรุปค่ามือหมอ", url: "/doctor-fees", icon: Wallet, ownerOnly: true },
+    ],
+  },
+  {
+    label: "โชว์รูม / ศูนย์ซ่อม",
+    items: [
+      { title: "Dashboard รถ", url: "/car-dashboard", icon: Activity, ownerOnly: true },
+      { title: "โชว์รูม", url: "/showrooms", icon: Building2, ownerOnly: true },
+      { title: "รถในสต็อก", url: "/cars", icon: Car, ownerOnly: true },
+      { title: "อะไหล่/อุปกรณ์", url: "/car-parts", icon: Package, ownerOnly: true },
+      { title: "ลูกค้ารถ", url: "/car-customers", icon: Users, ownerOnly: true },
+      { title: "จองรถ", url: "/car-bookings", icon: CalendarDays, ownerOnly: true },
+      { title: "งานซ่อม/อู่สี", url: "/service-jobs", icon: Wrench, ownerOnly: true },
     ],
   },
 ]
