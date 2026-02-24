@@ -27,8 +27,10 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { spaRoomApi, type SpaRoom } from "@/lib/api"
+import { useSpaBranch } from "@/contexts/spa-branch-context"
 
 export default function SpaRoomsPage() {
+  const { selectedBranchId } = useSpaBranch()
   const [rooms, setRooms] = React.useState<SpaRoom[]>([])
   const [search, setSearch] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(true)
@@ -44,12 +46,12 @@ export default function SpaRoomsPage() {
 
   const fetchData = async () => {
     setIsLoading(true)
-    const res = await spaRoomApi.list()
+    const res = await spaRoomApi.list(selectedBranchId || undefined)
     if (res.data) setRooms(res.data)
     setIsLoading(false)
   }
 
-  React.useEffect(() => { fetchData() }, [])
+  React.useEffect(() => { fetchData() }, [selectedBranchId])
 
   const filtered = React.useMemo(() => {
     return rooms.filter((r) => r.name.toLowerCase().includes(search.toLowerCase()))
@@ -70,12 +72,13 @@ export default function SpaRoomsPage() {
   const handleSave = async () => {
     if (!formData.name) { toast.error("กรุณากรอกชื่อห้อง"); return }
     setIsSaving(true)
+    const payload = { ...formData, branchId: selectedBranchId || undefined }
     if (editingItem) {
-      const res = await spaRoomApi.update(editingItem.id, formData)
+      const res = await spaRoomApi.update(editingItem.id, payload)
       if (res.error) toast.error("แก้ไขไม่สำเร็จ: " + res.error)
       else { toast.success("แก้ไขสำเร็จ"); fetchData(); setIsDialogOpen(false) }
     } else {
-      const res = await spaRoomApi.create(formData)
+      const res = await spaRoomApi.create(payload)
       if (res.error) toast.error("เพิ่มไม่สำเร็จ: " + res.error)
       else { toast.success("เพิ่มห้องสำเร็จ"); fetchData(); setIsDialogOpen(false) }
     }

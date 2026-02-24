@@ -15,6 +15,7 @@ import {
   spaBookingApi,
   type SpaDashboardStats, type SpaPopularService, type SpaTopTherapist, type SpaBooking,
 } from "@/lib/api"
+import { useSpaBranch } from "@/contexts/spa-branch-context"
 
 const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   booked: { label: "จองแล้ว", variant: "outline" },
@@ -28,6 +29,7 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
 }
 
 export default function SpaDashboardPage() {
+  const { selectedBranchId } = useSpaBranch()
   const [stats, setStats] = React.useState<SpaDashboardStats | null>(null)
   const [popularServices, setPopularServices] = React.useState<SpaPopularService[]>([])
   const [topTherapists, setTopTherapists] = React.useState<SpaTopTherapist[]>([])
@@ -40,7 +42,7 @@ export default function SpaDashboardPage() {
       const today = new Date().toISOString().split("T")[0]
       const [dashRes, bookingsRes] = await Promise.all([
         spaBookingApi.dashboard(),
-        spaBookingApi.list(today),
+        spaBookingApi.list(today, undefined, selectedBranchId || undefined),
       ])
       if (dashRes.data) {
         setStats(dashRes.data.stats)
@@ -51,7 +53,7 @@ export default function SpaDashboardPage() {
       setIsLoading(false)
     }
     fetchData()
-  }, [])
+  }, [selectedBranchId])
 
   const formatPrice = (p: number) => new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" }).format(p)
   const formatTime = (t: string) => { try { return new Date(t).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) } catch { return "-" } }

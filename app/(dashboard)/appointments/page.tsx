@@ -57,7 +57,7 @@ export default function AppointmentsPage() {
   const fetchData = async () => {
     setIsLoading(true)
     const [apptRes, patRes, docRes, svcRes, statsRes, roomRes] = await Promise.all([
-      appointmentApi.list(selectedDate),
+      appointmentApi.list(selectedDate, undefined, selectedClinicId || undefined),
       patientApi.list(),
       doctorApi.list(),
       clinicServiceApi.list(),
@@ -73,7 +73,7 @@ export default function AppointmentsPage() {
     setIsLoading(false)
   }
 
-  React.useEffect(() => { fetchData() }, [selectedDate])
+  React.useEffect(() => { fetchData() }, [selectedDate, selectedClinicId])
 
   const changeDate = (delta: number) => {
     const d = new Date(selectedDate)

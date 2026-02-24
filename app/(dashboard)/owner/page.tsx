@@ -250,7 +250,9 @@ export default function OwnerDashboardPage() {
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    Users can only access Inbox. Owners can access all features.
+                    {createForm.role === "owner"
+                      ? "Owner จะได้ Workspace ใหม่แยกต่างหาก พร้อมสาขาและข้อมูลของตัวเอง"
+                      : "Users can only access Inbox."}
                   </p>
                 </div>
                 {createForm.role === "user" && (

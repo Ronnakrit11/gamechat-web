@@ -24,8 +24,10 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { spaBillingApi, type SpaBilling } from "@/lib/api"
+import { useSpaBranch } from "@/contexts/spa-branch-context"
 
 export default function SpaBillingPage() {
+  const { selectedBranchId } = useSpaBranch()
   const [billings, setBillings] = React.useState<SpaBilling[]>([])
   const [search, setSearch] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(true)

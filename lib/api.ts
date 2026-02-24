@@ -1608,11 +1608,29 @@ export interface DashboardStats {
   activeDoctors: number
 }
 
+export interface ClinicBranchStats {
+  clinicId: string
+  clinicName: string
+  todayTotal: number
+  todayCompleted: number
+  todayWaiting: number
+  monthTotal: number
+  monthCompleted: number
+  totalPatients: number
+  activeDoctors: number
+}
+
+export interface DashboardStatsByClinic {
+  overall: DashboardStats
+  branches: ClinicBranchStats[]
+}
+
 export const appointmentApi = {
-  list: (date?: string, patientId?: string) => {
+  list: (date?: string, patientId?: string, clinicId?: string) => {
     const params = new URLSearchParams()
     if (date) params.set("date", date)
     if (patientId) params.set("patientId", patientId)
+    if (clinicId) params.set("clinicId", clinicId)
     return request<Appointment[]>(`/api/appointments?${params.toString()}`)
   },
   get: (id: string) => request<Appointment>(`/api/appointments/${id}`),
@@ -1620,8 +1638,13 @@ export const appointmentApi = {
   update: (id: string, data: Partial<Appointment>) => request<Appointment>(`/api/appointments/${id}`, { method: "PUT", body: data }),
   updateStatus: (id: string, status: string) => request<{ success: boolean }>(`/api/appointments/${id}/status`, { method: "PUT", body: { status } }),
   delete: (id: string) => request<void>(`/api/appointments/${id}`, { method: "DELETE" }),
-  getTodayStats: () => request<{ total: number; completed: number; waiting: number }>("/api/appointments/today-stats"),
+  getTodayStats: (clinicId?: string) => {
+    const params = new URLSearchParams()
+    if (clinicId) params.set("clinicId", clinicId)
+    return request<{ total: number; completed: number; waiting: number }>(`/api/appointments/today-stats?${params.toString()}`)
+  },
   getDashboardStats: () => request<DashboardStats>("/api/appointments/dashboard-stats"),
+  getDashboardStatsByClinic: () => request<DashboardStatsByClinic>("/api/appointments/dashboard-stats-by-clinic"),
 }
 
 export interface BillingInvoice {
@@ -1683,9 +1706,30 @@ export const prescriptionApi = {
 // Spa & Massage Module
 // =============================================
 
+export interface SpaBranch {
+  id: string
+  tenantId: string
+  name: string
+  address: string
+  phone: string
+  logoUrl: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const spaBranchApi = {
+  list: () => request<{ data: SpaBranch[] }>("/api/spa-branches"),
+  get: (id: string) => request<SpaBranch>(`/api/spa-branches/${id}`),
+  create: (data: Partial<SpaBranch>) => request<SpaBranch>("/api/spa-branches", { method: "POST", body: data }),
+  update: (id: string, data: Partial<SpaBranch>) => request<SpaBranch>(`/api/spa-branches/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/spa-branches/${id}`, { method: "DELETE" }),
+}
+
 export interface Therapist {
   id: string
   tenantId: string
+  branchId: string
   name: string
   nickname: string
   phone: string
@@ -1710,6 +1754,7 @@ export interface TherapistSchedule {
 export interface SpaService {
   id: string
   tenantId: string
+  branchId: string
   name: string
   description: string
   category: string
@@ -1724,6 +1769,7 @@ export interface SpaService {
 export interface SpaRoom {
   id: string
   tenantId: string
+  branchId: string
   name: string
   roomType: string
   capacity: number
@@ -1737,6 +1783,7 @@ export interface SpaRoom {
 export interface SpaBooking {
   id: string
   tenantId: string
+  branchId: string
   customerName: string
   customerPhone: string
   conversationId: string
@@ -1846,7 +1893,12 @@ export interface SpaReview {
 }
 
 export const therapistApi = {
-  list: () => request<Therapist[]>("/api/therapists"),
+  list: (branchId?: string) => {
+    const params = new URLSearchParams()
+    if (branchId) params.set("branchId", branchId)
+    const q = params.toString()
+    return request<Therapist[]>(`/api/therapists${q ? "?" + q : ""}`)
+  },
   get: (id: string) => request<Therapist>(`/api/therapists/${id}`),
   create: (data: Partial<Therapist>) => request<Therapist>("/api/therapists", { method: "POST", body: data }),
   update: (id: string, data: Partial<Therapist>) => request<Therapist>(`/api/therapists/${id}`, { method: "PUT", body: data }),
@@ -1856,7 +1908,12 @@ export const therapistApi = {
 }
 
 export const spaServiceApi = {
-  list: () => request<SpaService[]>("/api/spa-services"),
+  list: (branchId?: string) => {
+    const params = new URLSearchParams()
+    if (branchId) params.set("branchId", branchId)
+    const q = params.toString()
+    return request<SpaService[]>(`/api/spa-services${q ? "?" + q : ""}`)
+  },
   get: (id: string) => request<SpaService>(`/api/spa-services/${id}`),
   create: (data: Partial<SpaService>) => request<SpaService>("/api/spa-services", { method: "POST", body: data }),
   update: (id: string, data: Partial<SpaService>) => request<SpaService>(`/api/spa-services/${id}`, { method: "PUT", body: data }),
@@ -1864,7 +1921,12 @@ export const spaServiceApi = {
 }
 
 export const spaRoomApi = {
-  list: () => request<SpaRoom[]>("/api/spa-rooms"),
+  list: (branchId?: string) => {
+    const params = new URLSearchParams()
+    if (branchId) params.set("branchId", branchId)
+    const q = params.toString()
+    return request<SpaRoom[]>(`/api/spa-rooms${q ? "?" + q : ""}`)
+  },
   get: (id: string) => request<SpaRoom>(`/api/spa-rooms/${id}`),
   create: (data: Partial<SpaRoom>) => request<SpaRoom>("/api/spa-rooms", { method: "POST", body: data }),
   update: (id: string, data: Partial<SpaRoom>) => request<SpaRoom>(`/api/spa-rooms/${id}`, { method: "PUT", body: data }),
@@ -1898,10 +1960,11 @@ export interface SpaTopTherapist {
 }
 
 export const spaBookingApi = {
-  list: (date?: string, conversationId?: string) => {
+  list: (date?: string, conversationId?: string, branchId?: string) => {
     const params = new URLSearchParams()
     if (date) params.set("date", date)
     if (conversationId) params.set("conversationId", conversationId)
+    if (branchId) params.set("branchId", branchId)
     const q = params.toString()
     return request<SpaBooking[]>(`/api/spa-bookings${q ? "?" + q : ""}`)
   },
@@ -2654,6 +2717,7 @@ export default {
   prescription: prescriptionApi,
   therapist: therapistApi,
   spaService: spaServiceApi,
+  spaBranch: spaBranchApi,
   spaRoom: spaRoomApi,
   spaBooking: spaBookingApi,
   spaBilling: spaBillingApi,

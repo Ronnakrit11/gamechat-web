@@ -44,6 +44,7 @@ import {
 
 import { NavUser } from "@/components/nav-user"
 import { ClinicSelector } from "@/components/clinic-selector"
+import { SpaBranchSelector } from "@/components/spa-branch-selector"
 import {
   Sidebar,
   SidebarContent,
@@ -92,6 +93,7 @@ function getUserFromToken() {
     avatar: '',
     type: payload.type || 'user', // 'user' for main user, 'admin' for sub-admin
     role: payload.role || '',
+    is_primary_owner: payload.is_primary_owner || false,
     allowed_channels: payload.allowed_channels || [],
     package_id: payload.package_id || '',
     package_expires_at: payload.package_expires_at || null,
@@ -152,6 +154,7 @@ const navSections = [
   {
     label: "สปา / นวด",
     items: [
+      { title: "สาขาสปา", url: "/spa-branches", icon: Building2, ownerOnly: true },
       { title: "แดชบอร์ดสปา", url: "/spa-dashboard", icon: Activity, ownerOnly: true },
       { title: "จองคิวสปา", url: "/spa-bookings", icon: CalendarDays, ownerOnly: true },
       { title: "เทอราปิสต์", url: "/therapists", icon: UserCircle, ownerOnly: true },
@@ -262,6 +265,7 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
     avatar: "", 
     type: "user", 
     role: "", 
+    is_primary_owner: false,
     allowed_channels: [] as string[], 
     package_id: "", 
     package_expires_at: null as number | null,
@@ -281,6 +285,8 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
   const isMainUser = user.type !== "admin"
   // Check if user is owner
   const isOwner = user.role === "owner" || user.role === ""
+  // Check if user is the primary owner (registered themselves, not created from /owner)
+  const isPrimaryOwner = isOwner && user.is_primary_owner
   // Check if user is manager (sub-admin with manager role)
   const isManager = user.type === "admin" && user.role === "manager"
   // Check if package is expired (for non-owner users)
@@ -322,12 +328,15 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
 
       <SidebarContent>
         <ClinicSelector />
+        <SpaBranchSelector />
         {navSections.map((section) => {
           const filteredItems = section.items.filter((item) => {
             if (item.title === "ข้อความ" && isPackageExpired) return false
             if (item.title === "ข้อความ") return true
             if (item.title === "บรอดเเคส" && isMainUser && !isPackageExpired) return true
             if ((item as any).ownerOnly && !isOwner) return false
+            // Hide จัดการระบบ section for non-primary owners
+            if (section.label === "จัดการระบบ" && !isPrimaryOwner) return false
             if (isMainUser && isOwner) return true
             return false
           })

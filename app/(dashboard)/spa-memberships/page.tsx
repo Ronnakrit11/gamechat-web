@@ -34,8 +34,10 @@ import {
   spaMembershipApi, spaPackageApi,
   type SpaMembership, type SpaMemberPackage,
 } from "@/lib/api"
+import { useSpaBranch } from "@/contexts/spa-branch-context"
 
 export default function SpaMembershipsPage() {
+  const { selectedBranchId } = useSpaBranch()
   const [memberships, setMemberships] = React.useState<SpaMembership[]>([])
   const [packages, setPackages] = React.useState<SpaMemberPackage[]>([])
   const [isLoading, setIsLoading] = React.useState(true)

@@ -9,10 +9,8 @@ import { useClinic } from "@/contexts/clinic-context"
 export function ClinicSelector() {
   const { clinics, selectedClinicId, setSelectedClinicId, isLoading } = useClinic()
 
-  if (isLoading || clinics.length === 0) return null
-
-  // If only 1 clinic, auto-select and don't show selector
-  if (clinics.length === 1) return null
+  if (isLoading) return null
+  if (clinics.length === 0) return null
 
   return (
     <div className="px-3 py-2">

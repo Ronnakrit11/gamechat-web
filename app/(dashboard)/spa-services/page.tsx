@@ -24,8 +24,10 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { spaServiceApi, type SpaService } from "@/lib/api"
+import { useSpaBranch } from "@/contexts/spa-branch-context"
 
 export default function SpaServicesPage() {
+  const { selectedBranchId } = useSpaBranch()
   const [services, setServices] = React.useState<SpaService[]>([])
   const [search, setSearch] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(true)
@@ -41,12 +43,12 @@ export default function SpaServicesPage() {
 
   const fetchData = async () => {
     setIsLoading(true)
-    const res = await spaServiceApi.list()
+    const res = await spaServiceApi.list(selectedBranchId || undefined)
     if (res.data) setServices(res.data)
     setIsLoading(false)
   }
 
-  React.useEffect(() => { fetchData() }, [])
+  React.useEffect(() => { fetchData() }, [selectedBranchId])
 
   const filtered = React.useMemo(() => {
     return services.filter((s) =>
@@ -70,12 +72,13 @@ export default function SpaServicesPage() {
   const handleSave = async () => {
     if (!formData.name) { toast.error("กรุณากรอกชื่อบริการ"); return }
     setIsSaving(true)
+    const payload = { ...formData, branchId: selectedBranchId || undefined }
     if (editingItem) {
-      const res = await spaServiceApi.update(editingItem.id, formData)
+      const res = await spaServiceApi.update(editingItem.id, payload)
       if (res.error) toast.error("แก้ไขไม่สำเร็จ: " + res.error)
       else { toast.success("แก้ไขสำเร็จ"); fetchData(); setIsDialogOpen(false) }
     } else {
-      const res = await spaServiceApi.create(formData)
+      const res = await spaServiceApi.create(payload)
       if (res.error) toast.error("เพิ่มไม่สำเร็จ: " + res.error)
       else { toast.success("เพิ่มบริการสำเร็จ"); fetchData(); setIsDialogOpen(false) }
     }

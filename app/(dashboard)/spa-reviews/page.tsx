@@ -21,6 +21,7 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { spaReviewApi, therapistApi, type SpaReview, type Therapist } from "@/lib/api"
+import { useSpaBranch } from "@/contexts/spa-branch-context"
 
 function StarRating({ rating, onChange }: { rating: number; onChange?: (r: number) => void }) {
   return (
@@ -37,6 +38,7 @@ function StarRating({ rating, onChange }: { rating: number; onChange?: (r: numbe
 }
 
 export default function SpaReviewsPage() {
+  const { selectedBranchId } = useSpaBranch()
   const [reviews, setReviews] = React.useState<SpaReview[]>([])
   const [therapists, setTherapists] = React.useState<Therapist[]>([])
   const [stats, setStats] = React.useState({ averageRating: 0, totalReviews: 0 })
@@ -53,7 +55,7 @@ export default function SpaReviewsPage() {
     const [rRes, sRes, tRes] = await Promise.all([
       spaReviewApi.list(),
       spaReviewApi.stats(),
-      therapistApi.list(),
+      therapistApi.list(selectedBranchId || undefined),
     ])
     if (rRes.data) setReviews(rRes.data)
     if (sRes.data) setStats(sRes.data)

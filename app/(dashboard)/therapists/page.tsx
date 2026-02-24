@@ -23,8 +23,10 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { therapistApi, type Therapist } from "@/lib/api"
+import { useSpaBranch } from "@/contexts/spa-branch-context"
 
 export default function TherapistsPage() {
+  const { selectedBranchId } = useSpaBranch()
   const [therapists, setTherapists] = React.useState<Therapist[]>([])
   const [search, setSearch] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(true)
@@ -40,12 +42,12 @@ export default function TherapistsPage() {
 
   const fetchData = async () => {
     setIsLoading(true)
-    const res = await therapistApi.list()
+    const res = await therapistApi.list(selectedBranchId || undefined)
     if (res.data) setTherapists(res.data)
     setIsLoading(false)
   }
 
-  React.useEffect(() => { fetchData() }, [])
+  React.useEffect(() => { fetchData() }, [selectedBranchId])
 
   const filtered = React.useMemo(() => {
     return therapists.filter((t) =>
@@ -72,6 +74,7 @@ export default function TherapistsPage() {
     setIsSaving(true)
     const payload = {
       ...formData,
+      branchId: selectedBranchId || undefined,
       specialties: formData.specialties ? formData.specialties.split(",").map(s => s.trim()).filter(Boolean) : [],
     }
     if (editingItem) {

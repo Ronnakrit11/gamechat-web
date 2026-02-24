@@ -24,6 +24,7 @@ import {
   spaBookingApi, therapistApi, spaServiceApi, spaRoomApi,
   type SpaBooking, type Therapist, type SpaService, type SpaRoom,
 } from "@/lib/api"
+import { useSpaBranch } from "@/contexts/spa-branch-context"
 
 const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   booked: { label: "จองแล้ว", variant: "outline" },
@@ -37,6 +38,7 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
 }
 
 export default function SpaBookingsPage() {
+  const { selectedBranchId } = useSpaBranch()
   const [bookings, setBookings] = React.useState<SpaBooking[]>([])
   const [therapists, setTherapists] = React.useState<Therapist[]>([])
   const [services, setServices] = React.useState<SpaService[]>([])
@@ -55,10 +57,10 @@ export default function SpaBookingsPage() {
   const fetchData = async () => {
     setIsLoading(true)
     const [bRes, tRes, sRes, rRes, statsRes] = await Promise.all([
-      spaBookingApi.list(selectedDate),
-      therapistApi.list(),
-      spaServiceApi.list(),
-      spaRoomApi.list(),
+      spaBookingApi.list(selectedDate, undefined, selectedBranchId || undefined),
+      therapistApi.list(selectedBranchId || undefined),
+      spaServiceApi.list(selectedBranchId || undefined),
+      spaRoomApi.list(selectedBranchId || undefined),
       spaBookingApi.todayStats(),
     ])
     if (bRes.data) setBookings(bRes.data)
@@ -69,7 +71,7 @@ export default function SpaBookingsPage() {
     setIsLoading(false)
   }
 
-  React.useEffect(() => { fetchData() }, [selectedDate])
+  React.useEffect(() => { fetchData() }, [selectedDate, selectedBranchId])
 
   const changeDate = (delta: number) => {
     const d = new Date(selectedDate)
@@ -106,6 +108,7 @@ export default function SpaBookingsPage() {
     const endTime = new Date(`${formData.date}T${formData.endTime}:00+07:00`).toISOString()
 
     const res = await spaBookingApi.create({
+      branchId: selectedBranchId || undefined,
       customerName: formData.customerName,
       customerPhone: formData.customerPhone,
       serviceId: formData.serviceId,
