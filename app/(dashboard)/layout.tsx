@@ -1,3 +1,4 @@
+import * as React from "react"
 import { AuthGuard } from "@/components/auth-guard"
 import { DashboardShell } from "@/components/dashboard-shell"
 import { ClinicProvider } from "@/contexts/clinic-context"
@@ -13,7 +14,15 @@ export default function DashboardLayout({
       <ClinicProvider>
         <SpaBranchProvider>
           <DashboardShell>
-            {children}
+            <React.Suspense
+              fallback={
+                <div className="flex h-full items-center justify-center">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+                </div>
+              }
+            >
+              {children}
+            </React.Suspense>
           </DashboardShell>
         </SpaBranchProvider>
       </ClinicProvider>

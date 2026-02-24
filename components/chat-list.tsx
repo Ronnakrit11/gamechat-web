@@ -139,31 +139,29 @@ export function ChatList({ conversations, selectedId, onSelect, lineAccounts = [
     return Array.from(pages.entries()).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
   }, [conversations, facebookPages])
 
-  // Log unreadCount for debugging
-  console.log("[ChatList] Conversations with unreadCount:", conversations.map(c => ({ id: c.id.slice(0,8), name: c.customerName, unreadCount: c.unreadCount })))
-  
-  // Don't use useMemo - we want to re-render on every conversation change
-  const filteredConversations = conversations
-    .filter((conv) => {
-      const matchesSearch =
-        (conv.customName || "").toLowerCase().includes(search.toLowerCase()) ||
-        (conv.customerName || "").toLowerCase().includes(search.toLowerCase()) ||
-        (conv.lastMessage || "").toLowerCase().includes(search.toLowerCase())
-      const matchesFilter =
-        filter === "all" ||
-        (filter === "unread" && conv.unreadCount > 0) ||
-        (conv.tags && conv.tags.some(t => t.id === filter))
-      const matchesLineOa = selectedLineOaId === "all" || conv.lineAccountId === selectedLineOaId
-      const matchesFbPage = selectedFbPageId === "all" || conv.facebookPageId === selectedFbPageId
-      const matchesPlatform = selectedPlatform === "all" || conv.platform === selectedPlatform
-      return matchesSearch && matchesFilter && matchesLineOa && matchesFbPage && matchesPlatform
-    })
-    .sort((a, b) => {
-      // Handle both Date objects and strings
-      const dateA = a.lastMessageAt instanceof Date ? a.lastMessageAt.getTime() : (a.lastMessageAt ? new Date(a.lastMessageAt as unknown as string).getTime() : 0)
-      const dateB = b.lastMessageAt instanceof Date ? b.lastMessageAt.getTime() : (b.lastMessageAt ? new Date(b.lastMessageAt as unknown as string).getTime() : 0)
-      return dateB - dateA
-    })
+  const filteredConversations = React.useMemo(() => {
+    const searchLower = search.toLowerCase()
+    return conversations
+      .filter((conv) => {
+        const matchesSearch =
+          (conv.customName || "").toLowerCase().includes(searchLower) ||
+          (conv.customerName || "").toLowerCase().includes(searchLower) ||
+          (conv.lastMessage || "").toLowerCase().includes(searchLower)
+        const matchesFilter =
+          filter === "all" ||
+          (filter === "unread" && conv.unreadCount > 0) ||
+          (conv.tags && conv.tags.some(t => t.id === filter))
+        const matchesLineOa = selectedLineOaId === "all" || conv.lineAccountId === selectedLineOaId
+        const matchesFbPage = selectedFbPageId === "all" || conv.facebookPageId === selectedFbPageId
+        const matchesPlatform = selectedPlatform === "all" || conv.platform === selectedPlatform
+        return matchesSearch && matchesFilter && matchesLineOa && matchesFbPage && matchesPlatform
+      })
+      .sort((a, b) => {
+        const dateA = a.lastMessageAt instanceof Date ? a.lastMessageAt.getTime() : (a.lastMessageAt ? new Date(a.lastMessageAt as unknown as string).getTime() : 0)
+        const dateB = b.lastMessageAt instanceof Date ? b.lastMessageAt.getTime() : (b.lastMessageAt ? new Date(b.lastMessageAt as unknown as string).getTime() : 0)
+        return dateB - dateA
+      })
+  }, [conversations, search, filter, selectedLineOaId, selectedFbPageId, selectedPlatform])
 
   return (
     <div className="flex h-full flex-col bg-background border-r">

@@ -49,6 +49,14 @@ function getInitials(name: string | undefined): string {
     .slice(0, 2)
 }
 
+const PLATFORM_LABELS: Record<string, string> = {
+  line: "LINE",
+  whatsapp: "WhatsApp",
+  facebook: "Facebook Messenger",
+  tiktokshop: "TikTok Shop",
+  telegram: "Telegram",
+}
+
 export function ChatRoom({ conversation }: ChatRoomProps) {
   const [message, setMessage] = React.useState("")
   const [isSending, setIsSending] = React.useState(false)
@@ -128,7 +136,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     }
   }, [conversation.id, conversation.platform, conversation.lineAccountId])
 
-  const handleToggleBot = async () => {
+  const handleToggleBot = React.useCallback(async () => {
     setIsTogglingBot(true)
     const newEnabled = !botEnabled
     const response = await inboxApi.toggleBot(conversation.id, newEnabled)
@@ -140,9 +148,9 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
       toast.success(newEnabled ? "เปิดบอทตอบอัตโนมัติแล้ว" : "ปิดบอทตอบอัตโนมัติแล้ว")
     }
     setIsTogglingBot(false)
-  }
+  }, [botEnabled, conversation.id, updateConversation])
 
-  const handleToggleAI = async () => {
+  const handleToggleAI = React.useCallback(async () => {
     setIsTogglingAI(true)
     const newEnabled = !aiEnabled
     const response = await inboxApi.toggleAI(conversation.id, newEnabled)
@@ -154,9 +162,9 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
       toast.success(newEnabled ? "เปิด AI ตอบอัตโนมัติแล้ว" : "ปิด AI ตอบอัตโนมัติแล้ว")
     }
     setIsTogglingAI(false)
-  }
+  }, [aiEnabled, conversation.id, updateConversation])
 
-  const handleSaveCustomName = async () => {
+  const handleSaveCustomName = React.useCallback(async () => {
     const trimmed = editName.trim()
     const res = await inboxApi.updateCustomName(conversation.id, trimmed)
     if (res.error) {
@@ -166,9 +174,9 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
       toast.success(trimmed ? "เปลี่ยนชื่อสำเร็จ" : "ลบชื่อที่ตั้งเองแล้ว")
     }
     setIsEditingName(false)
-  }
+  }, [editName, conversation.id, updateConversation])
 
-  const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleNameKeyDown = React.useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.preventDefault()
       handleSaveCustomName()
@@ -176,9 +184,9 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
       setEditName(conversation.customName || "")
       setIsEditingName(false)
     }
-  }
+  }, [handleSaveCustomName, conversation.customName])
 
-  const handleTogglePayment = async () => {
+  const handleTogglePayment = React.useCallback(async () => {
     if (!conversation.lineAccountId) return
     setIsTogglingPayment(true)
     const newStatus = paymentStatus?.paymentStatus === "paid" ? "pending" : "paid"
@@ -191,7 +199,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
       toast.success(newStatus === "paid" ? "บันทึกว่าซื้อแล้ว" : "เปลี่ยนเป็นยังไม่ซื้อ — ระบบจะ push ตาม flow")
     }
     setIsTogglingPayment(false)
-  }
+  }, [conversation.id, conversation.lineAccountId, paymentStatus?.paymentStatus])
 
   // Handle tags change and sync to store
   const handleTagsChange = React.useCallback((newTags: Array<{id: string; name: string; color: string}>) => {
@@ -199,7 +207,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     updateConversation(conversation.id, { tags: newTags })
   }, [conversation.id, updateConversation])
 
-  const handleViewProfile = async () => {
+  const handleViewProfile = React.useCallback(async () => {
     setShowProfileDialog(true)
     setIsLoadingProfile(true)
     const res = await inboxApi.getCustomerInfo(conversation.id)
@@ -209,34 +217,9 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
       setProfileCustomerInfo(null)
     }
     setIsLoadingProfile(false)
-  }
+  }, [conversation.id])
 
-  const getPlatformLabel = (platform: string) => {
-    const labels: Record<string, string> = {
-      line: "LINE",
-      whatsapp: "WhatsApp",
-      facebook: "Facebook Messenger",
-      tiktokshop: "TikTok Shop",
-      telegram: "Telegram",
-    }
-    return labels[platform] || platform
-  }
-
-  const getPlatformIcon = (platform: string) => {
-    switch (platform) {
-      case "line": return <MessageSquare className="h-4 w-4" />
-      case "facebook": return <Facebook className="h-4 w-4" />
-      case "tiktokshop": return <Store className="h-4 w-4" />
-      case "telegram": return <Send className="h-4 w-4" />
-      default: return <MessageSquare className="h-4 w-4" />
-    }
-  }
-
-  const getChannelName = () => {
-    return conversation.lineAccountName || conversation.facebookPageName || conversation.whatsappAccountName || conversation.telegramAccountName || conversation.tiktokShopAccountName || "-"
-  }
-
-  const handleAISummarize = async () => {
+  const handleAISummarize = React.useCallback(async () => {
     if (isSummarizing) return
     setIsSummarizing(true)
     const toastId = toast.loading("AI กำลังอ่านแชทและสรุปคำสั่งซื้อ...")
@@ -254,10 +237,10 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     } finally {
       setIsSummarizing(false)
     }
-  }
+  }, [isSummarizing, conversation.id])
 
   // Voice-to-text (Speech Recognition) for Thai
-  const startListening = () => {
+  const startListening = React.useCallback(() => {
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
       toast.error("เบราว์เซอร์ไม่รองรับ Speech Recognition")
       return
@@ -288,7 +271,6 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     }
 
     recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
-      console.error('Speech recognition error:', event.error)
       setIsListening(false)
       if (event.error === 'no-speech') {
         toast.error("ไม่ได้ยินเสียง ลองพูดอีกครั้ง")
@@ -305,20 +287,20 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
 
     recognitionRef.current = recognition
     recognition.start()
-  }
+  }, [])
 
-  const stopListening = () => {
+  const stopListening = React.useCallback(() => {
     if (recognitionRef.current) {
       recognitionRef.current.stop()
       setIsListening(false)
       toast.success("หยุดฟังแล้ว")
     }
-  }
+  }, [])
 
   // Translate message before sending
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002"
-  
-  const handleTranslateMessage = async (lang: string) => {
+
+  const handleTranslateMessage = React.useCallback(async (lang: string) => {
     if (!message.trim()) {
       toast.error("กรุณาพิมพ์ข้อความก่อน")
       return
@@ -343,12 +325,12 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
       const data = await response.json()
       setMessage(data.translatedText)
       toast.success("แปลภาษาสำเร็จ")
-    } catch (error) {
+    } catch {
       toast.error("แปลภาษาไม่สำเร็จ")
     } finally {
       setIsTranslating(false)
     }
-  }
+  }, [message, API_URL])
 
   // Fetch messages when conversation changes
   React.useEffect(() => {
@@ -372,35 +354,22 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     // Listen for new messages via WebSocket (only for customer messages)
     const ws = getSocket()
     const handleNewMessage = (data: unknown) => {
-      console.log("[ChatRoom] handleNewMessage called with:", data)
       const payload = data as { conversationId: string; message: Message }
-      
-      // Add customer messages and bot auto-reply messages from WebSocket
-      // Agent messages typed by human are added via optimistic update, but bot replies come via WebSocket
       if (payload.conversationId === conversation.id) {
         const newMessage = {
           ...payload.message,
           timestamp: new Date(payload.message.timestamp),
         }
-        
-        // Use functional update with ref check for deduplication
         setMessages((prev) => {
-          // Deduplicate: check if message already exists by ID
-          if (prev.some(m => m.id === payload.message.id)) {
-            console.log("[ChatRoom] Message already exists, skipping:", payload.message.id)
-            return prev
-          }
-          // If agent message from WebSocket, check for temp optimistic message with same content
+          if (prev.some(m => m.id === payload.message.id)) return prev
           if (newMessage.sender === "agent") {
             const tempIdx = prev.findIndex(m => m.id.startsWith("temp-") && m.content === newMessage.content)
             if (tempIdx !== -1) {
-              console.log("[ChatRoom] Replacing temp message with real:", payload.message.id)
               const updated = [...prev]
               updated[tempIdx] = newMessage
               return updated
             }
           }
-          console.log("[ChatRoom] Adding new message:", payload.message.id)
           return [...prev, newMessage]
         })
       }
@@ -428,17 +397,15 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     }
   }, [messages])
 
-  const handleSend = async () => {
+  const handleSend = React.useCallback(async () => {
     if (!message.trim() || isSending) return
 
     const content = message.trim()
     setMessage("")
     setIsSending(true)
-    // Reset textarea height
     const textarea = document.querySelector('textarea[placeholder="Type a message..."]') as HTMLTextAreaElement
     if (textarea) textarea.style.height = "36px"
 
-    // Optimistic update
     const tempMessage: Message = {
       id: "temp-" + Date.now(),
       conversationId: conversation.id,
@@ -449,7 +416,6 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     }
     setMessages((prev) => [...prev, tempMessage])
 
-    // Send via API - use platform from conversation
     const response = await inboxApi.sendMessage(conversation.id, content, conversation.platform)
 
     if (response.error) {
@@ -457,21 +423,20 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     }
 
     setIsSending(false)
-  }
+  }, [message, isSending, conversation.id, conversation.platform])
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = React.useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault()
       handleSend()
-      // Keep focus on input for mobile
       const input = e.currentTarget
       setTimeout(() => {
         input.focus()
       }, 10)
     }
-  }
+  }, [handleSend])
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = React.useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
 
@@ -526,11 +491,10 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
     }
 
     setIsUploading(false)
-    // Reset file input
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
     }
-  }
+  }, [conversation.id, conversation.platform])
 
   return (
     <div className="flex h-full">
@@ -992,11 +956,11 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
             <h4 className="text-sm font-semibold text-muted-foreground">ช่องทางการติดต่อ</h4>
             <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
               <div className="flex items-center justify-center h-10 w-10 rounded-full bg-primary/10 text-primary">
-                {getPlatformIcon(conversation.platform)}
+                {conversation.platform === "facebook" ? <Facebook className="h-4 w-4" /> : conversation.platform === "tiktokshop" ? <Store className="h-4 w-4" /> : conversation.platform === "telegram" ? <Send className="h-4 w-4" /> : <MessageSquare className="h-4 w-4" />}
               </div>
               <div className="min-w-0">
-                <p className="font-medium">{getPlatformLabel(conversation.platform)}</p>
-                <p className="text-sm text-muted-foreground truncate">{getChannelName()}</p>
+                <p className="font-medium">{PLATFORM_LABELS[conversation.platform] || conversation.platform}</p>
+                <p className="text-sm text-muted-foreground truncate">{conversation.lineAccountName || conversation.facebookPageName || conversation.whatsappAccountName || conversation.telegramAccountName || conversation.tiktokShopAccountName || "-"}</p>
               </div>
             </div>
           </div>

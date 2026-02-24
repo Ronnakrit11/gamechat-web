@@ -52,8 +52,6 @@ interface InboxState {
   conversations: Conversation[]
   selectedConversation: Conversation | null
   isLoading: boolean
-  // Version counter to force re-renders when conversations update
-  conversationsVersion: number
   setConversations: (conversations: Conversation[]) => void
   setSelectedConversation: (conversation: Conversation | null) => void
   addMessage: (conversationId: string, message: Message) => void
@@ -67,45 +65,29 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   conversations: [],
   selectedConversation: null,
   isLoading: false,
-  conversationsVersion: 0,
 
   setLoading: (loading) => set({ isLoading: loading }),
 
-  setConversations: (conversations) => set((state) => ({ 
-    conversations, 
-    conversationsVersion: state.conversationsVersion + 1 
-  })),
+  setConversations: (conversations) => set({ conversations }),
 
   addOrUpdateConversation: (conversation) =>
     set((state) => {
-      console.log("[Store] addOrUpdateConversation called with:", conversation.id, conversation.customerName)
-      console.log("[Store] Current conversations count:", state.conversations.length)
-      
       const exists = state.conversations.find((c) => c.id === conversation.id)
       if (exists) {
-        console.log("[Store] Updating existing conversation:", conversation.id, "lastMessage:", conversation.lastMessage, "unreadCount:", conversation.unreadCount)
-        // If this conversation is currently selected, don't update unreadCount
         const isSelected = state.selectedConversation?.id === conversation.id
         const updatedConversations = state.conversations.map((c) => {
           if (c.id === conversation.id) {
             return {
               ...c,
               ...conversation,
-              // Keep unreadCount at 0 if currently viewing, otherwise use the value from backend
               unreadCount: isSelected ? 0 : (conversation.unreadCount ?? c.unreadCount ?? 0),
-              // Preserve tags if not provided in update
               tags: conversation.tags ?? c.tags,
             }
           }
           return c
         })
-        return {
-          conversations: [...updatedConversations],
-          conversationsVersion: state.conversationsVersion + 1,
-        }
+        return { conversations: updatedConversations }
       }
-      // New conversation - add to top of list
-      console.log("[Store] Adding NEW conversation:", conversation.id, conversation.customerName)
       const newConv: Conversation = {
         id: conversation.id,
         customerId: conversation.customerId || "",
@@ -125,27 +107,21 @@ export const useInboxStore = create<InboxState>((set, get) => ({
         messages: [],
         tags: conversation.tags || [],
       }
-      console.log("[Store] New conversations count:", state.conversations.length + 1)
-      return {
-        conversations: [newConv, ...state.conversations],
-        conversationsVersion: state.conversationsVersion + 1,
-      }
+      return { conversations: [newConv, ...state.conversations] }
     }),
 
-  setSelectedConversation: (conversation) => {
-    set({ selectedConversation: conversation })
-    if (conversation) {
-      set((state) => ({
-        conversations: state.conversations.map((c) =>
-          c.id === conversation.id ? { ...c, unreadCount: 0 } : c
-        ),
-      }))
-    }
-  },
+  setSelectedConversation: (conversation) =>
+    set((state) => ({
+      selectedConversation: conversation,
+      conversations: conversation
+        ? state.conversations.map((c) =>
+            c.id === conversation.id ? { ...c, unreadCount: 0 } : c
+          )
+        : state.conversations,
+    })),
 
   addMessage: (conversationId, message) =>
     set((state) => {
-      // Only increment unread if this conversation is not currently selected
       const isSelected = state.selectedConversation?.id === conversationId
       return {
         conversations: state.conversations.map((c) =>
@@ -155,12 +131,10 @@ export const useInboxStore = create<InboxState>((set, get) => ({
                 messages: [...c.messages, message],
                 lastMessage: message.content,
                 lastMessageAt: message.timestamp,
-                // Increment unread count only if not currently viewing this conversation
                 unreadCount: isSelected ? 0 : (c.unreadCount || 0) + 1,
               }
             : c
         ),
-        conversationsVersion: state.conversationsVersion + 1,
         selectedConversation:
           state.selectedConversation?.id === conversationId
             ? {

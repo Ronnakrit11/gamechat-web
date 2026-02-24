@@ -33,7 +33,7 @@ export function SpaBranchProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const refresh = async () => {
+  const refresh = React.useCallback(async () => {
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null
     if (!token) {
       setIsLoading(false)
@@ -55,13 +55,11 @@ export function SpaBranchProvider({ children }: { children: React.ReactNode }) {
       }
     }
     setIsLoading(false)
-  }
+  }, [])
 
   React.useEffect(() => {
     refresh()
-    const timer = setTimeout(() => { refresh() }, 1500)
-    return () => clearTimeout(timer)
-  }, [])
+  }, [refresh])
 
   const selectedBranch = branches.find((b) => b.id === selectedBranchId)
 

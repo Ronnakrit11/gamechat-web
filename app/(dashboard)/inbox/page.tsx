@@ -31,7 +31,6 @@ export default function InboxPage() {
     addOrUpdateConversation,
     setLoading,
     isLoading,
-    conversationsVersion
   } = useInboxStore()
 
   const [lineAccounts, setLineAccounts] = React.useState<LineAccount[]>([])
@@ -66,10 +65,8 @@ export default function InboxPage() {
           tagApi.list()
         ])
 
-        console.log("[Inbox] API response:", convResponse.data)
         if (convResponse.data?.conversations) {
           const convs = convResponse.data.conversations.map((c) => {
-            console.log("[Inbox] Conversation:", c.id, "name:", c.customerName, "unreadCount:", c.unreadCount, "tags:", c.tags)
             return {
               ...c,
               messages: [],
@@ -104,10 +101,8 @@ export default function InboxPage() {
   // Connect WebSocket for real-time updates
   React.useEffect(() => {
     const ws = getSocket()
-    console.log("[Inbox] Setting up WebSocket handlers")
 
     const handleNewMessage = (data: unknown) => {
-      console.log("[Inbox] new_message received:", data)
       const payload = data as { conversationId: string; message: Message }
       addMessageRef.current(payload.conversationId, {
         ...payload.message,
@@ -116,7 +111,6 @@ export default function InboxPage() {
     }
 
     const handleConversationUpdate = (data: unknown) => {
-      console.log("[Inbox] conversation_update received:", data)
       const payload = data as Partial<Conversation> & { id: string }
       addOrUpdateConversationRef.current({
         ...payload,
@@ -126,16 +120,14 @@ export default function InboxPage() {
 
     const unsubscribeMessage = ws.on(SocketEvents.NEW_MESSAGE, handleNewMessage)
     const unsubscribeConversation = ws.on(SocketEvents.CONVERSATION_UPDATE, handleConversationUpdate)
-    console.log("[Inbox] WebSocket handlers registered")
 
     ws.connect().catch(console.error)
 
     return () => {
-      console.log("[Inbox] Cleaning up WebSocket handlers")
       unsubscribeMessage()
       unsubscribeConversation()
     }
-  }, []) // Remove dependencies to prevent re-registering
+  }, [])
 
   return (
     <>

@@ -36,14 +36,14 @@ function formatTime(date: Date): string {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002"
 
-export function MessageBubble({
+export const MessageBubble = React.memo(function MessageBubble({
   message,
   showAvatar,
   customerName,
   customerAvatar,
   isGroupChat,
   onImageLoad,
-}: MessageBubbleProps) {
+}: MessageBubbleProps): React.ReactElement {
   const isAgent = message.sender === "agent"
   const [translatedText, setTranslatedText] = React.useState<string | null>(null)
   const [isTranslating, setIsTranslating] = React.useState(false)
@@ -259,4 +259,4 @@ export function MessageBubble({
       </div>
     </div>
   )
-}
+})

@@ -5,18 +5,19 @@ import { useRouter } from "next/navigation"
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter()
-  const [isAuthenticated, setIsAuthenticated] = React.useState<boolean | null>(null)
+  // Read token synchronously on first render to avoid flash
+  const [isAuthenticated] = React.useState<boolean>(() => {
+    if (typeof window === "undefined") return false
+    return !!localStorage.getItem("token")
+  })
 
   React.useEffect(() => {
-    const token = localStorage.getItem("token")
-    if (!token) {
+    if (!isAuthenticated) {
       router.push("/login")
-    } else {
-      setIsAuthenticated(true)
     }
-  }, [router])
+  }, [isAuthenticated, router])
 
-  if (isAuthenticated === null) {
+  if (!isAuthenticated) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
