@@ -1635,6 +1635,9 @@ export const appointmentApi = {
     if (clinicId) params.set("clinicId", clinicId)
     return request<Appointment[]>(`/api/appointments?${params.toString()}`)
   },
+  listByDateRange: (startDate: string, endDate: string) => {
+    return request<Appointment[]>(`/api/appointments?startDate=${startDate}&endDate=${endDate}`)
+  },
   get: (id: string) => request<Appointment>(`/api/appointments/${id}`),
   create: (data: Partial<Appointment> & { date?: string }) => request<Appointment>("/api/appointments", { method: "POST", body: data }),
   update: (id: string, data: Partial<Appointment>) => request<Appointment>(`/api/appointments/${id}`, { method: "PUT", body: data }),
