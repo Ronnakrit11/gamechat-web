@@ -48,7 +48,7 @@ async function request<T>(
     }
 
     if (!response.ok) {
-      return { error: data?.message || "An error occurred" }
+      return { error: data?.error || data?.message || "An error occurred" }
     }
 
     return { data }
