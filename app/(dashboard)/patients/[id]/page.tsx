@@ -24,7 +24,9 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import {
   patientApi, appointmentApi, treatmentApi, prescriptionApi, doctorApi, medicationApi, clinicServiceApi,
+  allergyAlertApi, opdVisitApi,
   type Patient, type Appointment, type TreatmentRecord, type Prescription, type Doctor, type Medication, type ClinicService, type BillingInvoice,
+  type AllergyAlert, type OPDVisit,
 } from "@/lib/api"
 
 const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -49,7 +51,13 @@ export default function PatientDetailPage() {
   const [doctors, setDoctors] = React.useState<Doctor[]>([])
   const [medications, setMedications] = React.useState<Medication[]>([])
   const [services, setServices] = React.useState<ClinicService[]>([])
+  const [alerts, setAlerts] = React.useState<AllergyAlert[]>([])
+  const [opdVisits, setOpdVisits] = React.useState<OPDVisit[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
+
+  // Alert dialog
+  const [showAlertDialog, setShowAlertDialog] = React.useState(false)
+  const [alertForm, setAlertForm] = React.useState({ alertType: "drug_allergy", name: "", severity: "moderate", reaction: "", notes: "" })
 
   // Treatment dialog
   const [showTreatmentDialog, setShowTreatmentDialog] = React.useState(false)
@@ -71,7 +79,7 @@ export default function PatientDetailPage() {
 
   const fetchData = async () => {
     setIsLoading(true)
-    const [patRes, apptRes, treatRes, presRes, docRes, medRes, svcRes] = await Promise.all([
+    const [patRes, apptRes, treatRes, presRes, docRes, medRes, svcRes, alertRes, opdRes] = await Promise.all([
       patientApi.get(patientId),
       appointmentApi.list(undefined, patientId),
       treatmentApi.list(patientId),
@@ -79,6 +87,8 @@ export default function PatientDetailPage() {
       doctorApi.list(),
       medicationApi.list(),
       clinicServiceApi.list(),
+      allergyAlertApi.list(patientId),
+      opdVisitApi.timeline(patientId),
     ])
     if (patRes.data) setPatient(patRes.data)
     if (apptRes.data) setAppointments(apptRes.data)
@@ -87,6 +97,8 @@ export default function PatientDetailPage() {
     if (docRes.data) setDoctors(docRes.data)
     if (medRes.data) setMedications(medRes.data)
     if (svcRes.data) setServices(svcRes.data)
+    if (alertRes.data) setAlerts(alertRes.data)
+    if (opdRes.data) setOpdVisits(opdRes.data)
     setIsLoading(false)
   }
 

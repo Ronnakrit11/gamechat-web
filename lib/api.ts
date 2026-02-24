@@ -2818,6 +2818,152 @@ export const carDashboardApi = {
   get: () => request<CarDashboard>("/api/car-dashboard"),
 }
 
+// =============================================
+// EMR / OPD Paperless System
+// =============================================
+
+export interface AllergyAlert {
+  id: string
+  tenantId: string
+  patientId: string
+  alertType: string
+  name: string
+  severity: string
+  reaction: string
+  notes: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface OPDVisit {
+  id: string
+  tenantId: string
+  patientId: string
+  doctorId: string
+  appointmentId: string
+  visitNumber: string
+  visitDate: string
+  visitType: string
+  chiefComplaint: string
+  presentIllness: string
+  physicalExam: string
+  vitalBp: string
+  vitalHr: number
+  vitalTemp: number
+  vitalRr: number
+  vitalSpO2: number
+  vitalWeight: number
+  vitalHeight: number
+  vitalBmi: number
+  diagnosis: string
+  icd10Code: string
+  treatmentPlan: string
+  proceduresDone: string
+  doctorFee: number
+  doctorFeeAuto: boolean
+  status: string
+  notes: string
+  createdBy: string
+  patientName?: string
+  doctorName?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface OPDVisitServiceItem {
+  id: string
+  visitId: string
+  serviceId: string
+  serviceName: string
+  price: number
+  doctorFee: number
+  doctorFeeType: string
+  notes: string
+  createdAt: string
+}
+
+export interface LabResult {
+  id: string
+  tenantId: string
+  visitId: string
+  patientId: string
+  testName: string
+  testCategory: string
+  result: string
+  normalRange: string
+  unit: string
+  isAbnormal: boolean
+  imageUrl: string
+  notes: string
+  testedAt: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface FaceChart {
+  id: string
+  tenantId: string
+  visitId: string
+  patientId: string
+  templateType: string
+  annotationsJson: string
+  imageUrl: string
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const allergyAlertApi = {
+  list: (patientId: string) => request<AllergyAlert[]>(`/api/patients/${patientId}/alerts`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  create: (patientId: string, data: any) => request<AllergyAlert>(`/api/patients/${patientId}/alerts`, { method: "POST", body: data }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  update: (patientId: string, alertId: string, data: any) => request<AllergyAlert>(`/api/patients/${patientId}/alerts/${alertId}`, { method: "PUT", body: data }),
+  delete: (patientId: string, alertId: string) => request<void>(`/api/patients/${patientId}/alerts/${alertId}`, { method: "DELETE" }),
+}
+
+export const opdVisitApi = {
+  list: (params?: { date?: string; patientId?: string; status?: string }) => {
+    const q = new URLSearchParams()
+    if (params?.date) q.set("date", params.date)
+    if (params?.patientId) q.set("patientId", params.patientId)
+    if (params?.status) q.set("status", params.status)
+    return request<OPDVisit[]>(`/api/opd-visits?${q.toString()}`)
+  },
+  get: (id: string) => request<OPDVisit>(`/api/opd-visits/${id}`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  create: (data: any) => request<OPDVisit>("/api/opd-visits", { method: "POST", body: data }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  update: (id: string, data: any) => request<OPDVisit>(`/api/opd-visits/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/opd-visits/${id}`, { method: "DELETE" }),
+  updateStatus: (id: string, status: string) => request<void>(`/api/opd-visits/${id}/status`, { method: "PUT", body: { status } }),
+  complete: (id: string) => request<{ success: boolean; doctorFee: number }>(`/api/opd-visits/${id}/complete`, { method: "POST" }),
+  listServices: (id: string) => request<OPDVisitServiceItem[]>(`/api/opd-visits/${id}/services`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  addService: (id: string, data: any) => request<OPDVisitServiceItem>(`/api/opd-visits/${id}/services`, { method: "POST", body: data }),
+  deleteService: (id: string, itemId: string) => request<void>(`/api/opd-visits/${id}/services/${itemId}`, { method: "DELETE" }),
+  timeline: (patientId: string) => request<OPDVisit[]>(`/api/patients/${patientId}/timeline`),
+}
+
+export const labResultApi = {
+  listByVisit: (visitId: string) => request<LabResult[]>(`/api/opd-visits/${visitId}/labs`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  create: (visitId: string, data: any) => request<LabResult>(`/api/opd-visits/${visitId}/labs`, { method: "POST", body: data }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  update: (visitId: string, labId: string, data: any) => request<LabResult>(`/api/opd-visits/${visitId}/labs/${labId}`, { method: "PUT", body: data }),
+  delete: (visitId: string, labId: string) => request<void>(`/api/opd-visits/${visitId}/labs/${labId}`, { method: "DELETE" }),
+}
+
+export const faceChartApi = {
+  listByVisit: (visitId: string) => request<FaceChart[]>(`/api/opd-visits/${visitId}/face-charts`),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  create: (visitId: string, data: any) => request<FaceChart>(`/api/opd-visits/${visitId}/face-charts`, { method: "POST", body: data }),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  update: (visitId: string, chartId: string, data: any) => request<FaceChart>(`/api/opd-visits/${visitId}/face-charts/${chartId}`, { method: "PUT", body: data }),
+  delete: (visitId: string, chartId: string) => request<void>(`/api/opd-visits/${visitId}/face-charts/${chartId}`, { method: "DELETE" }),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -2878,4 +3024,8 @@ export default {
   carBooking: carBookingApi,
   serviceJob: serviceJobApi,
   carDashboard: carDashboardApi,
+  allergyAlert: allergyAlertApi,
+  opdVisit: opdVisitApi,
+  labResult: labResultApi,
+  faceChart: faceChartApi,
 }
