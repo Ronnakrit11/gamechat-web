@@ -213,18 +213,7 @@ export function ChatBookingDialog({
       success = !res.error
       if (res.error) toast.error("สร้างนัดหมายคลินิกไม่สำเร็จ: " + res.error)
       bookingLabel = "คลินิก"
-
-      // Also create Google Calendar booking
-      await bookingApi.create({
-        title: `[คลินิก] ${title}`,
-        description,
-        customerName,
-        startTime: selectedSlot.startTime,
-        endTime: selectedSlot.endTime,
-        channelType: platform,
-        channelName,
-        conversationId,
-      })
+      // Note: Google Calendar event + LINE Flex confirmation are auto-created by the backend
     } else if (bookingType === "spa") {
       if (!selectedSpaService) {
         toast.error("กรุณาเลือกบริการสปา")
