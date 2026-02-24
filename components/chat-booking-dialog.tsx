@@ -160,8 +160,9 @@ export function ChatBookingDialog({
       if (svcRes.data) setSpaServices(svcRes.data)
       if (branchRes.data) setSpaBranches((branchRes.data as any)?.data || branchRes.data || [])
     } else if (bookingType === "showroom") {
-      const carRes = await carApi.list({ status: "available" })
-      if (carRes.data) setCars(carRes.data)
+      const carRes = await carApi.list()
+      const carData = (carRes.data as any)?.data || carRes.data || []
+      setCars(Array.isArray(carData) ? carData : [])
     }
   }
 
