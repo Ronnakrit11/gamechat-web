@@ -1973,6 +1973,9 @@ export const spaBookingApi = {
     const q = params.toString()
     return request<SpaBooking[]>(`/api/spa-bookings${q ? "?" + q : ""}`)
   },
+  listByDateRange: (startDate: string, endDate: string) => {
+    return request<SpaBooking[]>(`/api/spa-bookings?startDate=${startDate}&endDate=${endDate}`)
+  },
   get: (id: string) => request<SpaBooking>(`/api/spa-bookings/${id}`),
   create: (data: Partial<SpaBooking>) => request<SpaBooking>("/api/spa-bookings", { method: "POST", body: data }),
   update: (id: string, data: Partial<SpaBooking>) => request<SpaBooking>(`/api/spa-bookings/${id}`, { method: "PUT", body: data }),
