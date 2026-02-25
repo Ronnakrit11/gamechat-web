@@ -10,26 +10,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
 import { aiKnowledgeApi, type AIKnowledgeFile } from "@/lib/api"
 
-async function extractPdfText(file: File): Promise<string> {
-  const pdfjsLib = await import("pdfjs-dist")
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`
-
-  const arrayBuffer = await file.arrayBuffer()
-  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
-  const pages: string[] = []
-
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i)
-    const textContent = await page.getTextContent()
-    const pageText = textContent.items
-      .map((item: any) => item.str)
-      .join(" ")
-    pages.push(pageText)
-  }
-
-  return pages.join("\n\n")
-}
-
 async function extractDocxText(file: File): Promise<string> {
   const mammoth = await import("mammoth")
   const arrayBuffer = await file.arrayBuffer()
@@ -85,20 +65,15 @@ export default function AIKnowledgePage() {
       }
 
       try {
-        toast.info(`กำลังอ่านไฟล์ ${file.name}...`)
-
+        // PDF: let server extract text; DOCX: extract on frontend via mammoth
         let content = ""
-        if (ext.endsWith(".pdf")) {
-          content = await extractPdfText(file)
-        } else if (ext.endsWith(".docx")) {
+        if (ext.endsWith(".docx")) {
+          toast.info(`กำลังอ่านไฟล์ ${file.name}...`)
           content = await extractDocxText(file)
+        } else {
+          toast.info(`กำลังอัพโหลด ${file.name}...`)
         }
 
-        if (!content.trim()) {
-          toast.warning(`ไม่พบข้อความในไฟล์ ${file.name} — อัพโหลดเป็นไฟล์เปล่า`)
-        }
-
-        toast.info(`กำลังอัพโหลด ${file.name}...`)
         const res = await aiKnowledgeApi.upload(file, content)
         if (res.error) {
           toast.error(`อัพโหลด ${file.name} ไม่สำเร็จ: ${res.error}`)
@@ -106,7 +81,7 @@ export default function AIKnowledgePage() {
           toast.success(`อัพโหลด ${file.name} สำเร็จ`)
         }
       } catch (err) {
-        toast.error(`อ่านไฟล์ ${file.name} ไม่สำเร็จ: ${(err as Error).message}`)
+        toast.error(`อัพโหลดไฟล์ ${file.name} ไม่สำเร็จ: ${(err as Error).message}`)
       }
     }
 
