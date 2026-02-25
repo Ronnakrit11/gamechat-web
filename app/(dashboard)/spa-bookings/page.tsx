@@ -21,8 +21,8 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import {
-  spaBookingApi, therapistApi, spaServiceApi, spaRoomApi,
-  type SpaBooking, type Therapist, type SpaService, type SpaRoom,
+  spaBookingApi, therapistApi, spaServiceApi, spaRoomApi, bookingApi,
+  type SpaBooking, type Therapist, type SpaService, type SpaRoom, type FreeSlot,
 } from "@/lib/api"
 import { useSpaBranch } from "@/contexts/spa-branch-context"
 
@@ -48,6 +48,7 @@ export default function SpaBookingsPage() {
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [isSaving, setIsSaving] = React.useState(false)
   const [todayStats, setTodayStats] = React.useState({ total: 0, completed: 0, waiting: 0 })
+  const [freeSlots, setFreeSlots] = React.useState<FreeSlot[]>([])
 
   const [formData, setFormData] = React.useState({
     customerName: "", customerPhone: "", serviceId: "", therapistId: "", roomId: "",
@@ -56,18 +57,20 @@ export default function SpaBookingsPage() {
 
   const fetchData = async () => {
     setIsLoading(true)
-    const [bRes, tRes, sRes, rRes, statsRes] = await Promise.all([
+    const [bRes, tRes, sRes, rRes, statsRes, slotsRes] = await Promise.all([
       spaBookingApi.list(selectedDate, undefined, selectedBranchId || undefined),
       therapistApi.list(selectedBranchId || undefined),
       spaServiceApi.list(selectedBranchId || undefined),
       spaRoomApi.list(selectedBranchId || undefined),
       spaBookingApi.todayStats(),
+      bookingApi.getFreeSlots(selectedDate),
     ])
     if (bRes.data) setBookings(bRes.data)
     if (tRes.data) setTherapists(tRes.data.filter(t => t.isActive))
     if (sRes.data) setServices(sRes.data.filter(s => s.isActive))
     if (rRes.data) setRooms(rRes.data.filter(r => r.isActive))
     if (statsRes.data) setTodayStats(statsRes.data)
+    if (slotsRes.data?.slots) setFreeSlots(slotsRes.data.slots); else setFreeSlots([])
     setIsLoading(false)
   }
 
@@ -176,6 +179,29 @@ export default function SpaBookingsPage() {
           </div>
           <Button onClick={openCreateDialog}><Plus className="h-4 w-4 mr-2" />จองคิวใหม่</Button>
         </div>
+
+        {/* Free Slots */}
+        {freeSlots.length > 0 && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Clock className="h-4 w-4 text-green-500" />
+                Slot ว่าง ({freeSlots.length} ช่วง)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap gap-2">
+                {freeSlots.map((slot, i) => (
+                  <Badge key={i} variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                    {new Date(slot.startTime).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}
+                    {" - "}
+                    {new Date(slot.endTime).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}
+                  </Badge>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Booking List */}
         <div className="space-y-3">

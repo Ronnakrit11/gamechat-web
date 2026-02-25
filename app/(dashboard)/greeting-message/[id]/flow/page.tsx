@@ -49,7 +49,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { toast } from "sonner"
-import { Plus, Trash2, MessageSquare, Image, X, ArrowLeft, Save } from "lucide-react"
+import { Plus, Trash2, MessageSquare, Image, X, ArrowLeft, Save, CalendarCheck } from "lucide-react"
 import Link from "next/link"
 import {
   greetingMessageApi,
@@ -68,11 +68,13 @@ function FlowNodeComponent({ data }: { data: any }) {
     <div className={`rounded-lg border shadow-sm bg-white min-w-[220px] max-w-[280px] ${isRoot ? "border-blue-400 border-2" : "border-gray-200"}`}>
       <Handle type="target" position={Position.Left} className="!bg-gray-400 !w-2.5 !h-2.5" />
 
-      <div className={`px-3 py-2 rounded-t-lg text-xs font-medium flex items-center gap-1.5 ${isRoot ? "bg-blue-50 text-blue-700" : nodeType === "imagemap" ? "bg-purple-50 text-purple-700" : "bg-gray-50 text-gray-600"}`}>
+      <div className={`px-3 py-2 rounded-t-lg text-xs font-medium flex items-center gap-1.5 ${isRoot ? "bg-blue-50 text-blue-700" : nodeType === "imagemap" ? "bg-purple-50 text-purple-700" : nodeType === "book_appointment" ? "bg-green-50 text-green-700" : "bg-gray-50 text-gray-600"}`}>
         {isRoot ? (
           <><MessageSquare className="h-3 w-3" /> ข้อความต้อนรับ</>
         ) : nodeType === "imagemap" ? (
           <><Image className="h-3 w-3" /> Imagemap</>
+        ) : nodeType === "book_appointment" ? (
+          <><CalendarCheck className="h-3 w-3" /> จองนัดหมาย</>
         ) : (
           <><MessageSquare className="h-3 w-3" /> ข้อความ</>
         )}
@@ -134,7 +136,8 @@ export default function FlowEditorPage() {
   const [formUseAiReply, setFormUseAiReply] = React.useState(false)
 
   // Form state
-  const [formNodeType, setFormNodeType] = React.useState<"text" | "imagemap">("text")
+  const [formNodeType, setFormNodeType] = React.useState<"text" | "imagemap" | "book_appointment">("text")
+  const [formBookingType, setFormBookingType] = React.useState<string>("clinic_appointment")
   const [formMessageText, setFormMessageText] = React.useState("")
   const [formImageUrl, setFormImageUrl] = React.useState("")
   const [formQuickReplies, setFormQuickReplies] = React.useState<string[]>([])
@@ -293,6 +296,7 @@ export default function FlowEditorPage() {
   // --- Node CRUD ---
   const resetForm = () => {
     setFormNodeType("text")
+    setFormBookingType("clinic_appointment")
     setFormMessageText("")
     setFormImageUrl("")
     setFormQuickReplies([])
@@ -325,7 +329,8 @@ export default function FlowEditorPage() {
     setFormGoToNodeId(node.goToNodeId || null)
     setFormCaptureResponse(node.captureResponse || false)
     setFormUseAiReply(node.useAiReply || false)
-    setFormNodeType(node.nodeType as "text" | "imagemap")
+    setFormNodeType(node.nodeType as "text" | "imagemap" | "book_appointment")
+    setFormBookingType(node.bookingType || "clinic_appointment")
     setFormMessageText(node.messageText)
     setFormImageUrl(node.imageUrl || "")
     setFormQuickReplies(node.quickReplies || [])
@@ -369,6 +374,7 @@ export default function FlowEditorPage() {
       captureResponse: formCaptureResponse,
       useAiReply: formUseAiReply,
       nodeType: formNodeType,
+      bookingType: formNodeType === "book_appointment" ? formBookingType : "",
       messageText: formMessageText,
       imageUrl: formImageUrl,
       quickReplies: formQuickReplies,
@@ -587,14 +593,31 @@ export default function FlowEditorPage() {
 
             <div className="space-y-2">
               <Label>ประเภท Node</Label>
-              <Select value={formNodeType} onValueChange={(v) => setFormNodeType(v as "text" | "imagemap")}>
+              <Select value={formNodeType} onValueChange={(v) => setFormNodeType(v as "text" | "imagemap" | "book_appointment")}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="text">ข้อความ + Quick Reply</SelectItem>
                   <SelectItem value="imagemap">Imagemap</SelectItem>
+                  <SelectItem value="book_appointment">จองนัดหมาย (Bot Booking)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+
+            {formNodeType === "book_appointment" && (
+              <div className="space-y-3 rounded-lg border border-green-200 bg-green-50/50 p-3">
+                <div className="space-y-2">
+                  <Label>ประเภทการจอง</Label>
+                  <Select value={formBookingType} onValueChange={setFormBookingType}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="clinic_appointment">นัดหมายคลินิก</SelectItem>
+                      <SelectItem value="spa_booking">จอง Spa</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <p className="text-xs text-green-700">บอทจะถาม วันที่ → เลือก slot ว่าง → ชื่อ → เบอร์โทร → จองอัตโนมัติ + ลง Google Calendar</p>
+              </div>
+            )}
 
             {formNodeType === "text" && (
               <>

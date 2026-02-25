@@ -1065,7 +1065,8 @@ export interface FlowNode {
   goToNodeId?: string | null
   captureResponse?: boolean
   useAiReply?: boolean
-  nodeType: "text" | "imagemap"
+  nodeType: "text" | "imagemap" | "book_appointment"
+  bookingType?: string
   messageText: string
   imageUrl?: string
   quickReplies: string[]

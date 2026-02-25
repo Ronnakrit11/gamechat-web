@@ -21,8 +21,8 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import {
-  appointmentApi, patientApi, doctorApi, clinicServiceApi, examinationRoomApi,
-  type Appointment, type Patient, type Doctor, type ClinicService, type ExaminationRoom,
+  appointmentApi, patientApi, doctorApi, clinicServiceApi, examinationRoomApi, bookingApi,
+  type Appointment, type Patient, type Doctor, type ClinicService, type ExaminationRoom, type FreeSlot,
 } from "@/lib/api"
 import { useClinic } from "@/contexts/clinic-context"
 
@@ -48,6 +48,7 @@ export default function AppointmentsPage() {
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [isSaving, setIsSaving] = React.useState(false)
   const [todayStats, setTodayStats] = React.useState({ total: 0, completed: 0, waiting: 0 })
+  const [freeSlots, setFreeSlots] = React.useState<FreeSlot[]>([])
 
   const [formData, setFormData] = React.useState({
     patientId: "", doctorId: "", serviceId: "", date: "", startTime: "", endTime: "",
@@ -56,13 +57,14 @@ export default function AppointmentsPage() {
 
   const fetchData = async () => {
     setIsLoading(true)
-    const [apptRes, patRes, docRes, svcRes, statsRes, roomRes] = await Promise.all([
+    const [apptRes, patRes, docRes, svcRes, statsRes, roomRes, slotsRes] = await Promise.all([
       appointmentApi.list(selectedDate, undefined, selectedClinicId || undefined),
       patientApi.list(),
       doctorApi.list(),
       clinicServiceApi.list(),
       appointmentApi.getTodayStats(),
       examinationRoomApi.list(),
+      bookingApi.getFreeSlots(selectedDate),
     ])
     if (apptRes.data) setAppointments(apptRes.data)
     if (patRes.data) setPatients(patRes.data)
@@ -70,6 +72,7 @@ export default function AppointmentsPage() {
     if (svcRes.data) setServices(svcRes.data)
     if (statsRes.data) setTodayStats(statsRes.data)
     if (roomRes.data) setRooms(roomRes.data)
+    if (slotsRes.data?.slots) setFreeSlots(slotsRes.data.slots); else setFreeSlots([])
     setIsLoading(false)
   }
 
@@ -155,6 +158,29 @@ export default function AppointmentsPage() {
         </div>
 
         <p className="text-sm text-muted-foreground">{formatDateThai(selectedDate)}</p>
+
+        {/* Free Slots */}
+        {freeSlots.length > 0 && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Clock className="h-4 w-4 text-green-500" />
+                Slot ว่าง ({freeSlots.length} ช่วง)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap gap-2">
+                {freeSlots.map((slot, i) => (
+                  <Badge key={i} variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                    {new Date(slot.startTime).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}
+                    {" - "}
+                    {new Date(slot.endTime).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}
+                  </Badge>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Appointment List */}
         <div className="space-y-3">
