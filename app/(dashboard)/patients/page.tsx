@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { Plus, Pencil, Trash2, MoreHorizontal, Search, Users, Phone, Mail, AlertTriangle, Eye } from "lucide-react"
+import { Plus, Pencil, Trash2, MoreHorizontal, Search, Users, Phone, Mail, AlertTriangle, Eye, CreditCard, Loader2, Wifi, WifiOff } from "lucide-react"
+import { io, type Socket } from "socket.io-client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -38,6 +39,8 @@ export default function PatientsPage() {
   const [editingPatient, setEditingPatient] = React.useState<Patient | null>(null)
   const [deletingPatient, setDeletingPatient] = React.useState<Patient | null>(null)
   const [isSaving, setIsSaving] = React.useState(false)
+  const [cardReaderStatus, setCardReaderStatus] = React.useState<"idle" | "connecting" | "waiting" | "reading" | "success" | "error">("idle")
+  const socketRef = React.useRef<Socket | null>(null)
 
   const [formData, setFormData] = React.useState({
     firstName: "", lastName: "", idCard: "", dateOfBirth: "", gender: "", bloodType: "",
@@ -56,6 +59,127 @@ export default function PatientsPage() {
   React.useEffect(() => { fetchPatients() }, [])
 
   const handleSearch = () => { fetchPatients() }
+
+  // Cleanup socket when dialog closes
+  React.useEffect(() => {
+    if (!isDialogOpen && socketRef.current) {
+      socketRef.current.disconnect()
+      socketRef.current = null
+      setCardReaderStatus("idle")
+    }
+  }, [isDialogOpen])
+
+  const readSmartCard = () => {
+    if (socketRef.current) {
+      socketRef.current.disconnect()
+      socketRef.current = null
+    }
+    setCardReaderStatus("connecting")
+    const socket = io("http://localhost:9898", { transports: ["polling", "websocket"], timeout: 8000, reconnection: false, forceNew: true })
+    socketRef.current = socket
+
+    socket.on("connect", () => {
+      setCardReaderStatus("waiting")
+      socket.emit("set-query", { query: ["cid", "name", "dob", "gender", "address"] })
+    })
+
+    socket.on("connect_error", () => {
+      setCardReaderStatus("error")
+      toast.error("ไม่สามารถเชื่อมต่อเครื่องอ่านบัตรได้ กรุณาตรวจสอบว่าโปรแกรม Smart Card Reader กำลังทำงานอยู่")
+      socket.disconnect()
+    })
+
+    socket.on("smc-data", (resp: Record<string, unknown>) => {
+      setCardReaderStatus("success")
+      // middleware wraps actual card data inside resp.data
+      const raw = (resp.data || resp) as Record<string, unknown>
+      console.log("[SmartCard] smc-data received:", JSON.stringify(raw))
+      const update: Partial<typeof formData> = {}
+
+      // CID
+      if (raw.cid) update.idCard = String(raw.cid)
+
+      // Name — middleware returns { prefix, firstname, lastname } or thai encoded strings
+      const name = raw.name as Record<string, string> | undefined
+      if (name) {
+        if (name.firstname) update.firstName = name.firstname.trim()
+        if (name.lastname) update.lastName = name.lastname.trim()
+      }
+
+      // Date of birth: thai-smartcard-nodejs may return YYYYMMDD (Buddhist Era) or other formats
+      if (raw.dob) {
+        const dobStr = String(raw.dob).trim()
+        console.log("[SmartCard] Raw dob:", dobStr)
+        let ceYear = 0, month = "", day = ""
+        if (dobStr.length === 8 && !dobStr.includes("/") && !dobStr.includes("-")) {
+          // YYYYMMDD format (Buddhist Era)
+          ceYear = parseInt(dobStr.substring(0, 4), 10) - 543
+          month = dobStr.substring(4, 6)
+          day = dobStr.substring(6, 8)
+        } else if (dobStr.includes("/")) {
+          // DD/MM/YYYY format (Buddhist Era)
+          const parts = dobStr.split("/")
+          if (parts.length === 3) {
+            day = parts[0].padStart(2, "0")
+            month = parts[1].padStart(2, "0")
+            ceYear = parseInt(parts[2], 10)
+            if (ceYear > 2400) ceYear -= 543
+          }
+        } else if (dobStr.includes("-")) {
+          // YYYY-MM-DD format (Buddhist Era)
+          const parts = dobStr.split("-")
+          if (parts.length === 3) {
+            ceYear = parseInt(parts[0], 10)
+            if (ceYear > 2400) ceYear -= 543
+            month = parts[1].padStart(2, "0")
+            day = parts[2].padStart(2, "0")
+          }
+        }
+        if (ceYear > 0 && month && day) {
+          update.dateOfBirth = `${ceYear}-${month}-${day}`
+          console.log("[SmartCard] Parsed dob:", update.dateOfBirth)
+        }
+      }
+
+      // Gender: 1 = male, 2 = female
+      if (raw.gender) {
+        const g = String(raw.gender)
+        if (g === "1") update.gender = "male"
+        else if (g === "2") update.gender = "female"
+      }
+
+      // Address
+      if (raw.address) {
+        const addr = raw.address as Record<string, string>
+        const parts = [
+          addr.houseNo && `${addr.houseNo}`,
+          addr.village && `หมู่ ${addr.village}`,
+          addr.lane && `ซ.${addr.lane}`,
+          addr.road && `ถ.${addr.road}`,
+          addr.subDistrict && `ต.${addr.subDistrict}`,
+          addr.district && `อ.${addr.district}`,
+          addr.province && `จ.${addr.province}`,
+        ].filter(Boolean)
+        if (parts.length > 0) update.address = parts.join(" ")
+      }
+
+      console.log("[SmartCard] Parsed update:", JSON.stringify(update))
+      setFormData(prev => ({ ...prev, ...update }))
+      toast.success("อ่านบัตรประชาชนสำเร็จ")
+      socket.disconnect()
+    })
+
+    socket.on("smc-error", () => {
+      setCardReaderStatus("error")
+      toast.error("เกิดข้อผิดพลาดในการอ่านบัตร กรุณาลองใหม่")
+    })
+
+    socket.on("smc-removed", () => {
+      if (cardReaderStatus === "waiting") {
+        toast.info("บัตรถูกถอดออก กรุณาเสียบบัตรใหม่")
+      }
+    })
+  }
 
   const openCreateDialog = () => {
     setEditingPatient(null)
@@ -212,6 +336,35 @@ export default function PatientsPage() {
             <DialogDescription>กรอกข้อมูลคนไข้</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
+            {/* Smart Card Reader Button */}
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant={cardReaderStatus === "success" ? "default" : "outline"}
+                className={cardReaderStatus === "success" ? "bg-green-600 hover:bg-green-700" : ""}
+                onClick={readSmartCard}
+                disabled={cardReaderStatus === "connecting" || cardReaderStatus === "reading"}
+              >
+                {cardReaderStatus === "connecting" || cardReaderStatus === "reading" ? (
+                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" />กำลังอ่านบัตร...</>
+                ) : cardReaderStatus === "waiting" ? (
+                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" />รอเสียบบัตร...</>
+                ) : cardReaderStatus === "success" ? (
+                  <><CreditCard className="h-4 w-4 mr-2" />อ่านบัตรสำเร็จ ✓</>
+                ) : cardReaderStatus === "error" ? (
+                  <><WifiOff className="h-4 w-4 mr-2" />ลองอ่านบัตรอีกครั้ง</>
+                ) : (
+                  <><CreditCard className="h-4 w-4 mr-2" />อ่านบัตรประชาชน</>
+                )}
+              </Button>
+              {cardReaderStatus === "idle" && (
+                <span className="text-xs text-muted-foreground">เสียบบัตรแล้วกดปุ่มนี้</span>
+              )}
+              {cardReaderStatus === "waiting" && (
+                <span className="text-xs text-amber-600 flex items-center gap-1"><Wifi className="h-3 w-3" />เชื่อมต่อแล้ว กรุณาเสียบบัตร</span>
+              )}
+            </div>
+            <Separator />
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>ชื่อ *</Label>
