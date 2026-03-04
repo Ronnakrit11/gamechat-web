@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Building2, Loader2, Save, Upload, X, ImageIcon } from "lucide-react"
+import { Building2, Loader2, Save, Upload, X, ImageIcon, LayoutDashboard } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -21,6 +21,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { companyInfoApi, inboxApi } from "@/lib/api"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { TOGGLEABLE_SECTIONS, getSidebarSections, setSidebarSections, isSectionEnabled } from "@/lib/sidebar-settings"
 
 export default function SettingsPage() {
   const [companyInfo, setCompanyInfo] = React.useState({
@@ -31,6 +32,20 @@ export default function SettingsPage() {
     email: "",
     logoUrl: "",
   })
+  const [sectionToggles, setSectionToggles] = React.useState<Record<string, boolean>>(() => {
+    const saved = getSidebarSections()
+    const initial: Record<string, boolean> = {}
+    TOGGLEABLE_SECTIONS.forEach(s => { initial[s.key] = saved[s.key] !== undefined ? saved[s.key] : true })
+    return initial
+  })
+
+  const handleToggleSection = (key: string, enabled: boolean) => {
+    const updated = { ...sectionToggles, [key]: enabled }
+    setSectionToggles(updated)
+    setSidebarSections(updated)
+    toast.success(enabled ? `เปิดเมนู "${key}" แล้ว` : `ปิดเมนู "${key}" แล้ว`)
+  }
+
   const [isLoadingCompany, setIsLoadingCompany] = React.useState(true)
   const [isSavingCompany, setIsSavingCompany] = React.useState(false)
   const [isUploadingLogo, setIsUploadingLogo] = React.useState(false)
@@ -112,7 +127,7 @@ export default function SettingsPage() {
         </Breadcrumb>
       </header>
 
-      <div className="flex flex-1 flex-col gap-6 p-6">
+      <div className="flex flex-1 flex-col gap-6 p-6 overflow-y-auto">
         <div>
           <h1 className="text-2xl font-bold">Settings</h1>
           <p className="text-muted-foreground">Manage your account and application settings</p>
@@ -246,6 +261,31 @@ export default function SettingsPage() {
                   </Button>
                 </>
               )}
+            </CardContent>
+          </Card>
+
+          {/* Sidebar Sections Toggle Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <LayoutDashboard className="h-5 w-5" />
+                เมนูที่แสดง
+              </CardTitle>
+              <CardDescription>เปิด-ปิดเมนูแต่ละส่วนบน Sidebar ตามธุรกิจที่ใช้งาน</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {TOGGLEABLE_SECTIONS.map((section) => (
+                <div key={section.key} className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-sm font-medium">{section.label}</Label>
+                    <p className="text-xs text-muted-foreground">{section.description}</p>
+                  </div>
+                  <Switch
+                    checked={sectionToggles[section.key] ?? true}
+                    onCheckedChange={(checked) => handleToggleSection(section.key, checked)}
+                  />
+                </div>
+              ))}
             </CardContent>
           </Card>
 

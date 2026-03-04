@@ -67,6 +67,7 @@ import {
 } from "@/components/ui/collapsible"
 import { Badge } from "@/components/ui/badge"
 import { useInboxStore } from "@/store/inbox.store"
+import { isSectionEnabled, TOGGLEABLE_SECTIONS } from "@/lib/sidebar-settings"
 
 function parseJwt(token: string) {
   try {
@@ -292,6 +293,13 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
     max_instagram_accounts: 0,
   })
   const conversations = useInboxStore((state) => state.conversations)
+  const [sidebarVer, setSidebarVer] = React.useState(0)
+
+  React.useEffect(() => {
+    const handler = () => setSidebarVer((v) => v + 1)
+    window.addEventListener("sidebar-sections-changed", handler)
+    return () => window.removeEventListener("sidebar-sections-changed", handler)
+  }, [])
   
   const totalUnreadCount = React.useMemo(() => {
     return conversations.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0)
@@ -346,6 +354,10 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
         <ClinicSelector />
         <SpaBranchSelector />
         {navSections.map((section) => {
+          // Check if this toggleable section is disabled by the owner
+          const isToggleable = TOGGLEABLE_SECTIONS.some(s => s.key === section.label)
+          if (isToggleable && !isSectionEnabled(section.label)) return null
+
           const filteredItems = section.items.filter((item) => {
             if (item.title === "ข้อความ" && isPackageExpired) return false
             if (item.title === "ข้อความ") return true
