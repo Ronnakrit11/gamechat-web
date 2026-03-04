@@ -1,7 +1,7 @@
 import jsPDF from "jspdf"
 import { SARABUN_REGULAR } from "@/lib/fonts/sarabun-regular"
 import { SARABUN_BOLD } from "@/lib/fonts/sarabun-bold"
-import { getFormLayout, getBlockLabel } from "@/lib/form-layout-settings"
+import { getFormLayout, getBlockLabel, renderCustomBlock } from "@/lib/form-layout-settings"
 
 export interface AppointmentSlipData {
   clinicName: string
@@ -193,7 +193,11 @@ export function generateAppointmentSlipPDF(data: AppointmentSlipData) {
 
   for (const block of enabled) {
     const renderer = blockRenderers[block.id]
-    if (renderer) renderer()
+    if (renderer) {
+      renderer()
+    } else if (block.type === "custom_text" || block.type === "custom_image") {
+      y = renderCustomBlock(pdf, block, y, margin, pageWidth)
+    }
   }
 
   const dateStr = new Date().toISOString().split("T")[0]

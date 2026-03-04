@@ -1,10 +1,18 @@
 export type FormType = "prescription" | "drug_label" | "appointment_slip" | "medical_certificate" | "referral" | "consent_form"
 
+export type CustomBlockType = "default" | "custom_text" | "custom_image"
+
 export interface FormBlock {
   id: string
   label: string
   enabled: boolean
   order: number
+  type?: CustomBlockType
+  content?: string
+  fontSize?: "small" | "medium" | "large"
+  fontStyle?: "normal" | "bold"
+  align?: "left" | "center" | "right"
+  imageWidth?: number
 }
 
 export interface FormLayout {
@@ -150,4 +158,68 @@ export function getBlockLabel(formType: FormType, blockId: string): string {
 
 export function getEnabledBlockIds(formType: FormType): string[] {
   return getFormLayout(formType).filter(b => b.enabled).map(b => b.id)
+}
+
+export function createCustomTextBlock(label: string): FormBlock {
+  return {
+    id: `custom_text_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    label,
+    enabled: true,
+    order: 999,
+    type: "custom_text",
+    content: "",
+    fontSize: "medium",
+    fontStyle: "normal",
+    align: "left",
+  }
+}
+
+export function createCustomImageBlock(label: string): FormBlock {
+  return {
+    id: `custom_image_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    label,
+    enabled: true,
+    order: 999,
+    type: "custom_image",
+    content: "",
+    imageWidth: 60,
+    align: "left",
+  }
+}
+
+const FONT_SIZE_MAP = { small: 8, medium: 10, large: 14 } as const
+
+export function renderCustomBlock(
+  pdf: import("jspdf").jsPDF,
+  block: FormBlock,
+  y: number,
+  margin: number,
+  pageWidth: number
+): number {
+  if (block.type === "custom_text" && block.content) {
+    const size = FONT_SIZE_MAP[block.fontSize || "medium"]
+    pdf.setFontSize(size)
+    pdf.setFont("Sarabun", block.fontStyle === "bold" ? "bold" : "normal")
+    const contentWidth = pageWidth - margin * 2
+    const lines: string[] = pdf.splitTextToSize(block.content, contentWidth)
+    const align = block.align || "left"
+    let textX = margin
+    if (align === "center") textX = pageWidth / 2
+    else if (align === "right") textX = pageWidth - margin
+    const opts: { align?: "left" | "center" | "right" } = {}
+    if (align !== "left") opts.align = align
+    pdf.text(lines, textX, y, opts)
+    y += lines.length * (size * 0.45) + 3
+  } else if (block.type === "custom_image" && block.content) {
+    try {
+      const imgW = block.imageWidth || 60
+      const imgH = imgW * 0.6
+      let imgX = margin
+      if (block.align === "center") imgX = (pageWidth - imgW) / 2
+      else if (block.align === "right") imgX = pageWidth - margin - imgW
+      pdf.addImage(block.content, "AUTO", imgX, y, imgW, imgH)
+      y += imgH + 3
+    } catch { /* ignore bad image */ }
+  }
+  return y
 }

@@ -183,6 +183,22 @@ function drawLabel(
 
   for (const block of layout.filter(b => b.enabled)) {
     const renderer = blockRenderers[block.id]
-    if (renderer) renderer()
+    if (renderer) {
+      renderer()
+    } else if (block.type === "custom_text" && block.content) {
+      const sz = block.fontSize === "small" ? 6.5 : block.fontSize === "large" ? 9 : 7.5
+      pdf.setFontSize(sz)
+      pdf.setFont("Sarabun", block.fontStyle === "bold" ? "bold" : "normal")
+      const cLines: string[] = pdf.splitTextToSize(block.content, innerW)
+      pdf.text(cLines, x + pad, cy)
+      cy += cLines.length * (sz * 0.45) + 2
+    } else if (block.type === "custom_image" && block.content) {
+      try {
+        const iw = Math.min(block.imageWidth || 30, innerW)
+        const ih = iw * 0.6
+        pdf.addImage(block.content, "AUTO", x + pad, cy, iw, ih)
+        cy += ih + 2
+      } catch { /* ignore */ }
+    }
   }
 }

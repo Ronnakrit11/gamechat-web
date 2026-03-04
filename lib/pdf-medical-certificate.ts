@@ -1,7 +1,7 @@
 import jsPDF from "jspdf"
 import { SARABUN_REGULAR } from "@/lib/fonts/sarabun-regular"
 import { SARABUN_BOLD } from "@/lib/fonts/sarabun-bold"
-import { getFormLayout, getBlockLabel } from "@/lib/form-layout-settings"
+import { getFormLayout, getBlockLabel, renderCustomBlock } from "@/lib/form-layout-settings"
 
 export interface MedCertPDFData {
   clinicName: string
@@ -245,7 +245,11 @@ export function generateMedCertPDF(data: MedCertPDFData) {
 
   for (const block of enabled) {
     const renderer = blockRenderers[block.id]
-    if (renderer) renderer()
+    if (renderer) {
+      renderer()
+    } else if (block.type === "custom_text" || block.type === "custom_image") {
+      y = renderCustomBlock(pdf, block, y, margin, pageWidth)
+    }
   }
 
   pdf.save(`${data.certificateNumber}.pdf`)
