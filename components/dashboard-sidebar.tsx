@@ -43,6 +43,7 @@ import {
   Car,
   Wrench,
   Package,
+  ClipboardEdit,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -154,6 +155,7 @@ const navSections = [
       { title: "บริการ/หัตถการ", url: "/clinic-services", icon: Briefcase, ownerOnly: true },
       { title: "คลังยา", url: "/medications", icon: Pill, ownerOnly: true },
       { title: "OPD วันนี้", url: "/opd-visits", icon: FileText, ownerOnly: true },
+      { title: "ตั้งค่าฟอร์ม", url: "/form-settings", icon: ClipboardEdit, ownerOnly: true },
     ],
   },
   {
