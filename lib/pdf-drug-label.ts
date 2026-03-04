@@ -185,20 +185,32 @@ function drawLabel(
     const renderer = blockRenderers[block.id]
     if (renderer) {
       renderer()
-    } else if (block.type === "custom_text" && block.content) {
-      const sz = block.fontSize === "small" ? 6.5 : block.fontSize === "large" ? 9 : 7.5
-      pdf.setFontSize(sz)
-      pdf.setFont("Sarabun", block.fontStyle === "bold" ? "bold" : "normal")
-      const cLines: string[] = pdf.splitTextToSize(block.content, innerW)
-      pdf.text(cLines, x + pad, cy)
-      cy += cLines.length * (sz * 0.45) + 2
-    } else if (block.type === "custom_image" && block.content) {
-      try {
-        const iw = Math.min(block.imageWidth || 30, innerW)
-        const ih = iw * 0.6
-        pdf.addImage(block.content, "AUTO", x + pad, cy, iw, ih)
-        cy += ih + 2
-      } catch { /* ignore */ }
+    } else if (block.type === "custom_text") {
+      const txt = block.content?.trim() || ""
+      if (txt) {
+        const sz = block.fontSize === "small" ? 6.5 : block.fontSize === "large" ? 9 : 7.5
+        pdf.setFontSize(sz)
+        pdf.setFont("Sarabun", block.fontStyle === "bold" ? "bold" : "normal")
+        const cLines: string[] = pdf.splitTextToSize(txt, innerW)
+        pdf.text(cLines, x + pad, cy)
+        cy += cLines.length * (sz * 0.45) + 2
+      } else {
+        pdf.setFontSize(6.5)
+        pdf.setFont("Sarabun", "normal")
+        pdf.setTextColor(180, 180, 180)
+        pdf.text(`[${block.label}]`, x + pad, cy)
+        pdf.setTextColor(0, 0, 0)
+        cy += 3
+      }
+    } else if (block.type === "custom_image") {
+      if (block.content) {
+        try {
+          const iw = Math.min(block.imageWidth || 30, innerW)
+          const ih = iw * 0.6
+          pdf.addImage(block.content, "AUTO", x + pad, cy, iw, ih)
+          cy += ih + 2
+        } catch { /* ignore */ }
+      }
     }
   }
 }

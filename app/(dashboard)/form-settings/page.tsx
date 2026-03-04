@@ -102,7 +102,10 @@ function SortableBlock({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id })
   const [isEditing, setIsEditing] = React.useState(false)
   const [editValue, setEditValue] = React.useState(block.label)
-  const [expanded, setExpanded] = React.useState(false)
+  const [expanded, setExpanded] = React.useState(
+    (block.type === "custom_text" && !block.content?.trim()) ||
+    (block.type === "custom_image" && !block.content)
+  )
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   const isCustom = block.type === "custom_text" || block.type === "custom_image"

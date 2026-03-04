@@ -196,30 +196,51 @@ export function renderCustomBlock(
   margin: number,
   pageWidth: number
 ): number {
-  if (block.type === "custom_text" && block.content) {
-    const size = FONT_SIZE_MAP[block.fontSize || "medium"]
-    pdf.setFontSize(size)
-    pdf.setFont("Sarabun", block.fontStyle === "bold" ? "bold" : "normal")
-    const contentWidth = pageWidth - margin * 2
-    const lines: string[] = pdf.splitTextToSize(block.content, contentWidth)
-    const align = block.align || "left"
-    let textX = margin
-    if (align === "center") textX = pageWidth / 2
-    else if (align === "right") textX = pageWidth - margin
-    const opts: { align?: "left" | "center" | "right" } = {}
-    if (align !== "left") opts.align = align
-    pdf.text(lines, textX, y, opts)
-    y += lines.length * (size * 0.45) + 3
-  } else if (block.type === "custom_image" && block.content) {
-    try {
-      const imgW = block.imageWidth || 60
-      const imgH = imgW * 0.6
-      let imgX = margin
-      if (block.align === "center") imgX = (pageWidth - imgW) / 2
-      else if (block.align === "right") imgX = pageWidth - margin - imgW
-      pdf.addImage(block.content, "AUTO", imgX, y, imgW, imgH)
-      y += imgH + 3
-    } catch { /* ignore bad image */ }
+  if (block.type === "custom_text") {
+    const text = block.content?.trim() || ""
+    if (text) {
+      const size = FONT_SIZE_MAP[block.fontSize || "medium"]
+      pdf.setFontSize(size)
+      pdf.setFont("Sarabun", block.fontStyle === "bold" ? "bold" : "normal")
+      const contentWidth = pageWidth - margin * 2
+      const lines: string[] = pdf.splitTextToSize(text, contentWidth)
+      const align = block.align || "left"
+      let textX = margin
+      if (align === "center") textX = pageWidth / 2
+      else if (align === "right") textX = pageWidth - margin
+      const opts: { align?: "left" | "center" | "right" } = {}
+      if (align !== "left") opts.align = align
+      pdf.text(lines, textX, y, opts)
+      y += lines.length * (size * 0.45) + 3
+    } else {
+      // Render label as placeholder when content is empty
+      pdf.setFontSize(9)
+      pdf.setFont("Sarabun", "normal")
+      pdf.setTextColor(180, 180, 180)
+      pdf.text(`[${block.label}]`, margin, y)
+      pdf.setTextColor(0, 0, 0)
+      y += 6
+    }
+  } else if (block.type === "custom_image") {
+    if (block.content) {
+      try {
+        const imgW = block.imageWidth || 60
+        const imgH = imgW * 0.6
+        let imgX = margin
+        if (block.align === "center") imgX = (pageWidth - imgW) / 2
+        else if (block.align === "right") imgX = pageWidth - margin - imgW
+        pdf.addImage(block.content, "AUTO", imgX, y, imgW, imgH)
+        y += imgH + 3
+      } catch { /* ignore bad image */ }
+    } else {
+      // Render label as placeholder when no image uploaded
+      pdf.setFontSize(9)
+      pdf.setFont("Sarabun", "normal")
+      pdf.setTextColor(180, 180, 180)
+      pdf.text(`[${block.label} - ยังไม่ได้อัปโหลดรูป]`, margin, y)
+      pdf.setTextColor(0, 0, 0)
+      y += 6
+    }
   }
   return y
 }
