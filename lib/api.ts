@@ -2973,6 +2973,129 @@ export const faceChartApi = {
   delete: (visitId: string, chartId: string) => request<void>(`/api/opd-visits/${visitId}/face-charts/${chartId}`, { method: "DELETE" }),
 }
 
+// =============================================
+// Medical Certificate API
+// =============================================
+
+export interface MedicalCertificate {
+  id: string
+  tenantId: string
+  patientId: string
+  doctorId: string
+  visitId: string
+  certificateNumber: string
+  patientName: string
+  patientIdCard: string
+  patientDob: string
+  patientAge: number
+  patientGender: string
+  patientPhone: string
+  doctorName: string
+  doctorLicenseNo: string
+  diagnosis: string
+  doctorOpinion: string
+  chiefComplaint: string
+  canWork: boolean
+  restDays: number
+  restStartDate: string
+  restEndDate: string
+  otherAdvice: string
+  purpose: string
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const medicalCertificateApi = {
+  list: (patientId?: string) => {
+    const params = patientId ? `?patientId=${patientId}` : ""
+    return request<MedicalCertificate[]>(`/api/medical-certificates${params}`)
+  },
+  get: (id: string) => request<MedicalCertificate>(`/api/medical-certificates/${id}`),
+  create: (data: Partial<MedicalCertificate>) => request<MedicalCertificate>("/api/medical-certificates", { method: "POST", body: data }),
+  delete: (id: string) => request<void>(`/api/medical-certificates/${id}`, { method: "DELETE" }),
+}
+
+// =============================================
+// Referral API
+// =============================================
+
+export interface ReferralDoc {
+  id: string
+  tenantId: string
+  patientId: string
+  doctorId: string
+  visitId: string
+  referralNumber: string
+  patientName: string
+  patientAge: number
+  patientGender: string
+  patientAddress: string
+  patientPhone: string
+  insuranceInfo: string
+  referToHospital: string
+  chiefComplaint: string
+  presentIllness: string
+  chronicDiseases: string
+  allergies: string
+  keyFindings: string
+  treatmentGiven: string
+  referralReason: string
+  attachments: string
+  doctorName: string
+  doctorLicenseNo: string
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const referralApi = {
+  list: (patientId?: string) => {
+    const params = patientId ? `?patientId=${patientId}` : ""
+    return request<ReferralDoc[]>(`/api/referrals${params}`)
+  },
+  get: (id: string) => request<ReferralDoc>(`/api/referrals/${id}`),
+  create: (data: Partial<ReferralDoc>) => request<ReferralDoc>("/api/referrals", { method: "POST", body: data }),
+  delete: (id: string) => request<void>(`/api/referrals/${id}`, { method: "DELETE" }),
+}
+
+// =============================================
+// Consent Form API
+// =============================================
+
+export interface ConsentFormDoc {
+  id: string
+  tenantId: string
+  patientId: string
+  doctorId: string
+  visitId: string
+  patientName: string
+  consentDate: string
+  procedureName: string
+  procedureObjective: string
+  risks: string
+  alternatives: string
+  afterCare: string
+  isConsented: boolean
+  declineReason: string
+  doctorName: string
+  doctorLicenseNo: string
+  witnessName: string
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const consentFormApi = {
+  list: (patientId?: string) => {
+    const params = patientId ? `?patientId=${patientId}` : ""
+    return request<ConsentFormDoc[]>(`/api/consent-forms${params}`)
+  },
+  get: (id: string) => request<ConsentFormDoc>(`/api/consent-forms/${id}`),
+  create: (data: Partial<ConsentFormDoc>) => request<ConsentFormDoc>("/api/consent-forms", { method: "POST", body: data }),
+  delete: (id: string) => request<void>(`/api/consent-forms/${id}`, { method: "DELETE" }),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -3037,4 +3160,7 @@ export default {
   opdVisit: opdVisitApi,
   labResult: labResultApi,
   faceChart: faceChartApi,
+  medicalCertificate: medicalCertificateApi,
+  referral: referralApi,
+  consentForm: consentFormApi,
 }

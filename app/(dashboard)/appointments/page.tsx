@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Plus, CalendarDays, Clock, User, Stethoscope, ChevronLeft, ChevronRight } from "lucide-react"
+import { Plus, CalendarDays, Clock, User, Stethoscope, ChevronLeft, ChevronRight, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -21,9 +21,11 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import {
-  appointmentApi, patientApi, doctorApi, clinicServiceApi, examinationRoomApi, bookingApi,
-  type Appointment, type Patient, type Doctor, type ClinicService, type ExaminationRoom, type FreeSlot,
+  appointmentApi, patientApi, doctorApi, clinicServiceApi, examinationRoomApi, bookingApi, companyInfoApi,
+  type Appointment, type Patient, type Doctor, type ClinicService, type ExaminationRoom, type FreeSlot, type CompanyInfo2,
 } from "@/lib/api"
+import { loadImageAsBase64 } from "@/lib/pdf-generator"
+import { generateAppointmentSlipPDF } from "@/lib/pdf-appointment-slip"
 import { useClinic } from "@/contexts/clinic-context"
 
 const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -49,6 +51,7 @@ export default function AppointmentsPage() {
   const [isSaving, setIsSaving] = React.useState(false)
   const [todayStats, setTodayStats] = React.useState({ total: 0, completed: 0, waiting: 0 })
   const [freeSlots, setFreeSlots] = React.useState<FreeSlot[]>([])
+  const [companyInfo, setCompanyInfo] = React.useState<CompanyInfo2 | null>(null)
 
   const [formData, setFormData] = React.useState({
     patientId: "", doctorId: "", serviceId: "", date: "", startTime: "", endTime: "",
@@ -57,7 +60,7 @@ export default function AppointmentsPage() {
 
   const fetchData = async () => {
     setIsLoading(true)
-    const [apptRes, patRes, docRes, svcRes, statsRes, roomRes, slotsRes] = await Promise.all([
+    const [apptRes, patRes, docRes, svcRes, statsRes, roomRes, slotsRes, compRes] = await Promise.all([
       appointmentApi.list(selectedDate, undefined, selectedClinicId || undefined),
       patientApi.list(),
       doctorApi.list(),
@@ -65,6 +68,7 @@ export default function AppointmentsPage() {
       appointmentApi.getTodayStats(),
       examinationRoomApi.list(),
       bookingApi.getFreeSlots(selectedDate),
+      companyInfoApi.get(),
     ])
     if (apptRes.data) setAppointments(apptRes.data)
     if (patRes.data) setPatients(patRes.data)
@@ -73,6 +77,7 @@ export default function AppointmentsPage() {
     if (statsRes.data) setTodayStats(statsRes.data)
     if (roomRes.data) setRooms(roomRes.data)
     if (slotsRes.data?.slots) setFreeSlots(slotsRes.data.slots); else setFreeSlots([])
+    if (compRes.data) setCompanyInfo(compRes.data)
     setIsLoading(false)
   }
 
@@ -110,6 +115,28 @@ export default function AppointmentsPage() {
 
   const formatTime = (t: string) => new Date(t).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })
   const formatDateThai = (d: string) => new Date(d).toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+
+  const handlePrintSlip = async (a: Appointment) => {
+    let logoBase64: string | null = null
+    if (companyInfo?.logoUrl) logoBase64 = await loadImageAsBase64(companyInfo.logoUrl)
+    const pat = patients.find(p => p.id === a.patientId)
+    generateAppointmentSlipPDF({
+      clinicName: companyInfo?.companyName || "คลินิก",
+      clinicAddress: companyInfo?.address || "",
+      clinicPhone: companyInfo?.phone || "",
+      logoBase64,
+      patientName: a.patientName || (pat ? `${pat.firstName} ${pat.lastName}` : ""),
+      patientHN: pat?.idCard || undefined,
+      patientPhone: pat?.phone || undefined,
+      appointmentDate: a.appointmentDate || a.startTime,
+      startTime: a.startTime,
+      endTime: a.endTime || undefined,
+      doctorName: a.doctorName || undefined,
+      serviceName: a.serviceName || undefined,
+      room: a.room || undefined,
+      notes: a.notes || undefined,
+    })
+  }
 
   return (
     <>
@@ -222,6 +249,9 @@ export default function AppointmentsPage() {
                         </div>
                       </div>
                       <div className="flex gap-1">
+                        <Button size="sm" variant="ghost" onClick={() => handlePrintSlip(a)} title="พิมพ์ใบนัด">
+                          <Printer className="h-3.5 w-3.5" />
+                        </Button>
                         {a.status === "scheduled" && (
                           <Button size="sm" variant="outline" onClick={() => handleStatusChange(a.id, "confirmed")}>ยืนยัน</Button>
                         )}
