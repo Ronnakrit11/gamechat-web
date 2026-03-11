@@ -47,6 +47,7 @@ import {
   Plug,
   FlaskConical,
   ScanLine,
+  Code2,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -231,9 +232,10 @@ const navSections = [
     ],
   },
   {
-    label: "LIS & PACS",
+    label: "API Integration",
     items: [
       { title: "ตั้งค่า API Keys", url: "/integration-settings", icon: Plug, ownerOnly: true },
+      { title: "API Docs", url: "/api-docs", icon: Code2, ownerOnly: true },
       { title: "ผล Lab (LIS)", url: "/integration-lis", icon: FlaskConical, ownerOnly: true },
       { title: "ผล Radiology (PACS)", url: "/integration-pacs", icon: ScanLine, ownerOnly: true },
     ],
