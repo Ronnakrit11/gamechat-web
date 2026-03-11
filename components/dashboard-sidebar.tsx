@@ -44,6 +44,9 @@ import {
   Wrench,
   Package,
   ClipboardEdit,
+  Plug,
+  FlaskConical,
+  ScanLine,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -225,6 +228,14 @@ const navSections = [
       { title: "ลูกค้ารถ", url: "/car-customers", icon: Users, ownerOnly: true },
       { title: "จองรถ", url: "/car-bookings", icon: CalendarDays, ownerOnly: true },
       { title: "งานซ่อม/อู่สี", url: "/service-jobs", icon: Wrench, ownerOnly: true },
+    ],
+  },
+  {
+    label: "LIS & PACS",
+    items: [
+      { title: "ตั้งค่า API Keys", url: "/integration-settings", icon: Plug, ownerOnly: true },
+      { title: "ผล Lab (LIS)", url: "/integration-lis", icon: FlaskConical, ownerOnly: true },
+      { title: "ผล Radiology (PACS)", url: "/integration-pacs", icon: ScanLine, ownerOnly: true },
     ],
   },
 ]

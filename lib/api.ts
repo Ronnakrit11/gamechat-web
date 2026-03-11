@@ -48,7 +48,7 @@ async function request<T>(
     }
 
     if (!response.ok) {
-      return { error: data?.error || data?.message || "An error occurred" }
+      return { error: data?.message || (typeof data?.error === "string" ? data.error : null) || "An error occurred" }
     }
 
     return { data }
@@ -3096,6 +3096,89 @@ export const consentFormApi = {
   delete: (id: string) => request<void>(`/api/consent-forms/${id}`, { method: "DELETE" }),
 }
 
+// ========== LIS & PACS Integration ==========
+
+export interface IntegrationAPIKey {
+  id: string
+  tenantId: string
+  keyName: string
+  keyPrefix: string
+  scopes: string[]
+  isActive: boolean
+  lastUsedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface IntegrationLabResult {
+  id: string
+  tenantId: string
+  externalId: string
+  patientHn: string
+  patientId: string
+  visitId: string
+  orderNumber: string
+  testCode: string
+  testName: string
+  testCategory: string
+  resultValue: string
+  resultUnit: string
+  normalRange: string
+  isAbnormal: boolean
+  status: string
+  performedAt: string | null
+  reportedBy: string
+  rawData: Record<string, unknown>
+  syncedToOpd: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface IntegrationPACSStudy {
+  id: string
+  tenantId: string
+  externalId: string
+  patientHn: string
+  patientId: string
+  visitId: string
+  accessionNumber: string
+  studyType: string
+  studyDescription: string
+  bodyPart: string
+  findings: string
+  impression: string
+  radiologistName: string
+  performedAt: string | null
+  status: string
+  viewerUrl: string
+  imageUrls: string[]
+  rawData: Record<string, unknown>
+  syncedToOpd: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const integrationApiKeyApi = {
+  list: () => request<IntegrationAPIKey[]>("/api/integration/api-keys"),
+  create: (data: { keyName: string; scopes?: string[] }) =>
+    request<{ id: string; keyName: string; keyPrefix: string; scopes: string[]; apiKey: string; message: string }>(
+      "/api/integration/api-keys", { method: "POST", body: data }
+    ),
+  delete: (id: string) => request<void>(`/api/integration/api-keys/${id}`, { method: "DELETE" }),
+}
+
+export const integrationLISApi = {
+  list: () => request<IntegrationLabResult[]>("/api/integration/lis/results"),
+  get: (id: string) => request<IntegrationLabResult>(`/api/integration/lis/results/${id}`),
+  sync: (id: string) => request<{ success: boolean; message: string }>(`/api/integration/lis/results/${id}/sync`, { method: "POST" }),
+}
+
+export const integrationPACSApi = {
+  list: () => request<IntegrationPACSStudy[]>("/api/integration/pacs/studies"),
+  get: (id: string) => request<IntegrationPACSStudy>(`/api/integration/pacs/studies/${id}`),
+  sync: (id: string) => request<{ success: boolean; message: string }>(`/api/integration/pacs/studies/${id}/sync`, { method: "POST" }),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -3163,4 +3246,7 @@ export default {
   medicalCertificate: medicalCertificateApi,
   referral: referralApi,
   consentForm: consentFormApi,
+  integrationApiKey: integrationApiKeyApi,
+  integrationLIS: integrationLISApi,
+  integrationPACS: integrationPACSApi,
 }
