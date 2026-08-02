@@ -350,6 +350,12 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
     (url: string) => user.platform_modules.length === 0 || user.platform_modules.includes(url),
     [user.platform_modules]
   )
+  // Package expiry assigned to this owner by a platform owner (see /platform-accounts).
+  const packageExpiresAtLabel = React.useMemo(() => {
+    if (!isOwner || !user.platform_package_expires_at) return null
+    const date = new Date(user.platform_package_expires_at * 1000)
+    return date.toLocaleDateString("th-TH", { year: "numeric", month: "2-digit", day: "2-digit" })
+  }, [isOwner, user.platform_package_expires_at])
 
   React.useEffect(() => {
     const userData = getUserFromToken()
@@ -571,7 +577,7 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
       </SidebarContent>
 
       <SidebarFooter>
-        <NavUser user={user} />
+        <NavUser user={user} expiresAt={packageExpiresAtLabel} />
       </SidebarFooter>
     </Sidebar>
   )
