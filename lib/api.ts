@@ -3179,6 +3179,78 @@ export const integrationPACSApi = {
   sync: (id: string) => request<{ success: boolean; message: string }>(`/api/integration/pacs/studies/${id}/sync`, { method: "POST" }),
 }
 
+// Platform Owner API
+export interface PlatformModule {
+  key: string
+  label: string
+  group: string
+}
+
+export interface PlatformPackage {
+  id: string
+  name: string
+  description: string
+  durationDays: number
+  modules: string[]
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PlatformTenant {
+  id: string
+  name: string
+}
+
+export interface PlatformAccount {
+  id: string
+  email: string
+  name: string
+  role: string
+  tenantId: string
+  tenantName: string
+  isPrimaryOwner: boolean
+  platformPackageId: string
+  platformPackageName: string
+  platformPackageExpiresAt: string | null
+  createdAt: string
+}
+
+export const platformModuleApi = {
+  list: () => request<PlatformModule[]>("/api/platform/modules"),
+}
+
+export const platformPackageApi = {
+  list: () => request<PlatformPackage[]>("/api/platform/packages"),
+
+  create: (data: { name: string; description?: string; durationDays: number; modules: string[]; isActive: boolean }) =>
+    request<PlatformPackage>("/api/platform/packages", { method: "POST", body: data }),
+
+  update: (id: string, data: { name: string; description?: string; durationDays: number; modules: string[]; isActive: boolean }) =>
+    request<PlatformPackage>(`/api/platform/packages/${id}`, { method: "PUT", body: data }),
+
+  delete: (id: string) => request<void>(`/api/platform/packages/${id}`, { method: "DELETE" }),
+}
+
+export const platformTenantApi = {
+  list: () => request<PlatformTenant[]>("/api/platform/tenants"),
+}
+
+export const platformAccountApi = {
+  list: () => request<PlatformAccount[]>("/api/platform/accounts"),
+
+  create: (data: { email: string; password: string; name: string; role: "owner" | "user"; tenantId?: string; packageId?: string }) =>
+    request<PlatformAccount>("/api/platform/accounts", { method: "POST", body: data }),
+
+  update: (id: string, data: { name?: string; packageId?: string }) =>
+    request<PlatformAccount>(`/api/platform/accounts/${id}`, { method: "PUT", body: data }),
+
+  renew: (id: string) =>
+    request<PlatformAccount>(`/api/platform/accounts/${id}/renew`, { method: "POST" }),
+
+  delete: (id: string) => request<void>(`/api/platform/accounts/${id}`, { method: "DELETE" }),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -3249,4 +3321,8 @@ export default {
   integrationApiKey: integrationApiKeyApi,
   integrationLIS: integrationLISApi,
   integrationPACS: integrationPACSApi,
+  platformModule: platformModuleApi,
+  platformPackage: platformPackageApi,
+  platformTenant: platformTenantApi,
+  platformAccount: platformAccountApi,
 }

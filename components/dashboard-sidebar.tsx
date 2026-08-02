@@ -48,6 +48,7 @@ import {
   FlaskConical,
   ScanLine,
   Code2,
+  ShieldCheck,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -111,6 +112,10 @@ function getUserFromToken() {
     max_facebook_pages: payload.max_facebook_pages || 0,
     max_telegram_accounts: payload.max_telegram_accounts || 0,
     max_instagram_accounts: payload.max_instagram_accounts || 0,
+    // Set by a platform owner when assigning a package (see /platform-packages).
+    // Empty array = no platform-level restriction, full menu as before.
+    platform_modules: (payload.platform_modules || []) as string[],
+    platform_package_expires_at: payload.platform_package_expires_at || null,
   }
 }
 
@@ -306,6 +311,8 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
     max_facebook_pages: 0,
     max_telegram_accounts: 0,
     max_instagram_accounts: 0,
+    platform_modules: [] as string[],
+    platform_package_expires_at: null as number | null,
   })
   const conversations = useInboxStore((state) => state.conversations)
   const [sidebarVer, setSidebarVer] = React.useState(0)
@@ -322,6 +329,8 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
 
   // Check if user is main user (not sub-admin)
   const isMainUser = user.type !== "admin"
+  // Check if user is a platform owner (manages packages/accounts across all tenants)
+  const isPlatformOwner = user.role === "platform_owner"
   // Check if user is owner
   const isOwner = user.role === "owner" || user.role === ""
   // Check if user is the primary owner (registered themselves, not created from /owner)
@@ -335,6 +344,12 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
     const expiresAt = new Date(user.package_expires_at * 1000)
     return expiresAt < new Date()
   }, [user.package_expires_at, isOwner])
+  // A platform owner may have assigned this account a package that restricts
+  // which menu items are usable. Empty list = no restriction (default/legacy behavior).
+  const moduleAllowed = React.useCallback(
+    (url: string) => user.platform_modules.length === 0 || user.platform_modules.includes(url),
+    [user.platform_modules]
+  )
 
   React.useEffect(() => {
     const userData = getUserFromToken()
@@ -343,6 +358,60 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
     }
   }, [])
 
+  if (isPlatformOwner) {
+    return (
+      <Sidebar variant="inset" {...props}>
+        <SidebarHeader>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" asChild>
+                <Link href="/platform-accounts">
+                  <img
+                    src="/logochathub.png"
+                    alt="Chat Hub"
+                    className="size-8 rounded-lg object-contain"
+                  />
+                  <div className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-semibold">Chat Hub</span>
+                    <span className="truncate text-xs text-muted-foreground">Platform Owner</span>
+                  </div>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupLabel>Platform</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={pathname === "/platform-accounts"}>
+                    <Link href="/platform-accounts">
+                      <ShieldCheck />
+                      <span>Owner / User</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={pathname === "/platform-packages"}>
+                    <Link href="/platform-packages">
+                      <Package />
+                      <span>แพคเกจ</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarFooter>
+          <NavUser user={user} />
+        </SidebarFooter>
+      </Sidebar>
+    )
+  }
+
   return (
     <Sidebar variant="inset" {...props}>
       <SidebarHeader>
@@ -350,9 +419,9 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/inbox">
-                <img 
-                  src="/logochathub.png" 
-                  alt="Chat Hub" 
+                <img
+                  src="/logochathub.png"
+                  alt="Chat Hub"
                   className="size-8 rounded-lg object-contain"
                 />
                 <div className="grid flex-1 text-left text-sm leading-tight">
@@ -374,6 +443,7 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
           if (isToggleable && !isSectionEnabled(section.label)) return null
 
           const filteredItems = section.items.filter((item) => {
+            if (!moduleAllowed(item.url)) return false
             if (item.title === "ข้อความ" && isPackageExpired) return false
             if (item.title === "ข้อความ") return true
             if (item.title === "บรอดเเคส" && isMainUser && !isPackageExpired) return true
@@ -451,6 +521,7 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
                   <SidebarMenu>
                     {channels
                       .filter((item) => {
+                        if (!moduleAllowed(item.url)) return false
                         // Owner sees all channels
                         if (isOwner) return true
                         // Non-owner users see channels based on package limits
@@ -483,7 +554,7 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
           <SidebarGroup className="mt-auto">
             <SidebarGroupContent>
               <SidebarMenu>
-                {settings.map((item) => (
+                {settings.filter((item) => moduleAllowed(item.url)).map((item) => (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton asChild isActive={pathname === item.url}>
                       <Link href={item.url}>

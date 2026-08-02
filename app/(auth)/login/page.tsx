@@ -10,6 +10,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { MessageSquare, KeyRound, ArrowLeft } from "lucide-react"
 import { authApi, adminApi } from "@/lib/api"
 
+function getRoleFromToken(token: string): string {
+  try {
+    const payload = token.split(".")[1]
+    const decoded = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")))
+    return decoded.role || ""
+  } catch {
+    return ""
+  }
+}
+
+function redirectPathForRole(role: string): string {
+  return role === "platform_owner" ? "/platform-accounts" : "/inbox"
+}
+
 export default function LoginPage() {
   const router = useRouter()
   const [isLoading, setIsLoading] = React.useState(false)
@@ -40,7 +54,7 @@ export default function LoginPage() {
     
     if (response.data) {
       localStorage.setItem("token", response.data.token)
-      router.push("/inbox")
+      router.push(redirectPathForRole(getRoleFromToken(response.data.token)))
       return
     }
 
