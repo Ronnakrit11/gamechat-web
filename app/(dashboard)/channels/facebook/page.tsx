@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Plus, Settings, Trash2, Copy, Loader2, Facebook } from "lucide-react"
+import { Plus, Settings, Trash2, Copy, Loader2, Facebook, Menu } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -15,9 +15,11 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { Switch } from "@/components/ui/switch"
 import { facebookPageApi, type FacebookPage } from "@/lib/api"
 import { toast } from "sonner"
 import { AddFacebookPageModal } from "@/components/add-facebook-page-modal"
+import { FacebookPersistentMenuModal } from "@/components/facebook-persistent-menu-modal"
 
 function WebhookButton({ pageId }: { pageId: string }) {
   const [isLoading, setIsLoading] = React.useState(false)
@@ -55,6 +57,8 @@ export default function FacebookChannelsPage() {
   const [isModalOpen, setIsModalOpen] = React.useState(false)
   const [isLoading, setIsLoading] = React.useState(true)
   const [isConnecting, setIsConnecting] = React.useState(false)
+  const [menuPage, setMenuPage] = React.useState<FacebookPage | null>(null)
+  const [menuEnabledMap, setMenuEnabledMap] = React.useState<Record<string, boolean>>({})
 
   React.useEffect(() => {
     fetchPages()
@@ -65,6 +69,19 @@ export default function FacebookChannelsPage() {
     const response = await facebookPageApi.list()
     if (response.data) {
       setPages(response.data)
+      // Load persistent menu enabled status for each page (best-effort, parallel)
+      const enabledMap: Record<string, boolean> = {}
+      await Promise.all(
+        response.data.map(async (p) => {
+          try {
+            const r = await facebookPageApi.getPersistentMenu(p.id)
+            if (r.data) enabledMap[p.id] = r.data.enabled
+          } catch {
+            // ignore
+          }
+        })
+      )
+      setMenuEnabledMap(enabledMap)
     } else if (response.error) {
       toast.error("Failed to load Facebook pages")
     }
@@ -166,10 +183,46 @@ export default function FacebookChannelsPage() {
                     )}
                     Page ID: {page.pageId}
                   </CardDescription>
+                  <div className="flex items-center justify-between rounded-md border p-2 mb-3">
+                    <div className="flex items-center gap-2">
+                      <Menu className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm">Persistent Menu</span>
+                    </div>
+                    <Switch
+                      checked={!!menuEnabledMap[page.id]}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setMenuPage(page)
+                        } else {
+                          // Toggle off: call API to disable
+                          setMenuEnabledMap((m) => ({ ...m, [page.id]: false }))
+                          facebookPageApi
+                            .setPersistentMenu(page.id, { enabled: false, items: [] })
+                            .then((r) => {
+                              if (r.error) {
+                                toast.error(r.error)
+                                setMenuEnabledMap((m) => ({ ...m, [page.id]: true }))
+                              } else {
+                                toast.success("Persistent menu disabled")
+                              }
+                            })
+                            .catch(() => {
+                              toast.error("Failed to disable persistent menu")
+                              setMenuEnabledMap((m) => ({ ...m, [page.id]: true }))
+                            })
+                        }
+                      }}
+                    />
+                  </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" className="flex-1">
-                      <Settings className="mr-1 h-3 w-3" />
-                      Settings
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => setMenuPage(page)}
+                    >
+                      <Menu className="mr-1 h-3 w-3" />
+                      Menu Settings
                     </Button>
                     <WebhookButton pageId={page.id} />
                     <Button
@@ -213,6 +266,25 @@ export default function FacebookChannelsPage() {
         onOpenChange={setIsModalOpen}
         onSubmit={handleAddPage}
       />
+
+      {menuPage && (
+        <FacebookPersistentMenuModal
+          open={!!menuPage}
+          onOpenChange={(open) => {
+            if (!open) {
+              setMenuPage(null)
+              // Refresh enabled status after closing
+              facebookPageApi.getPersistentMenu(menuPage.id).then((r) => {
+                if (r.data) {
+                  setMenuEnabledMap((m) => ({ ...m, [menuPage.id]: r.data.enabled }))
+                }
+              }).catch(() => {})
+            }
+          }}
+          pageId={menuPage.id}
+          pageName={menuPage.name}
+        />
+      )}
     </div>
   )
 }

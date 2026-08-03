@@ -621,6 +621,21 @@ export interface FacebookPageOption {
   category: string
 }
 
+// Facebook Persistent Menu
+export interface PersistentMenuItem {
+  type: "postback" | "web_url" | "nested"
+  title: string
+  payload?: string
+  url?: string
+  webviewHeightRatio?: "compact" | "tall" | "full"
+  callToActions?: PersistentMenuItem[]
+}
+
+export interface PersistentMenu {
+  enabled: boolean
+  items: PersistentMenuItem[]
+}
+
 // Instagram Account API
 export interface InstagramAccount {
   id: string
@@ -741,6 +756,20 @@ export const facebookPageApi = {
     request<FacebookPage>("/api/channels/facebook/connect", {
       method: "POST",
       body: data,
+    }),
+
+  getPersistentMenu: (id: string) =>
+    request<PersistentMenu>(`/api/channels/facebook/${id}/persistent-menu`),
+
+  setPersistentMenu: (id: string, data: PersistentMenu) =>
+    request<PersistentMenu>(`/api/channels/facebook/${id}/persistent-menu`, {
+      method: "PUT",
+      body: data,
+    }),
+
+  deletePersistentMenu: (id: string) =>
+    request<void>(`/api/channels/facebook/${id}/persistent-menu`, {
+      method: "DELETE",
     }),
 }
 
