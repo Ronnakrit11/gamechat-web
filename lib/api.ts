@@ -1076,9 +1076,42 @@ export interface FlowNode {
   updatedAt: string
 }
 
+// AI-generated flow draft (preview before saving)
+export interface DraftFlowNode {
+  tempId: string
+  parentTempId: string | null
+  triggerText: string
+  goToTempId?: string | null
+  captureResponse?: boolean
+  useAiReply?: boolean
+  nodeType: "text" | "imagemap" | "book_appointment"
+  bookingType?: string
+  messageText: string
+  quickReplies?: string[]
+  imagemapData?: ImagemapData | null
+}
+
+export interface FlowDraft {
+  rootMessage: string
+  rootQuickReplies: string[]
+  nodes: DraftFlowNode[]
+}
+
 export const greetingFlowApi = {
   listNodes: (greetingId: string) =>
     request<FlowNode[]>(`/api/greeting-messages/${greetingId}/nodes`),
+
+  generateFlow: (greetingId: string, prompt: string) =>
+    request<FlowDraft>(`/api/greeting-messages/${greetingId}/flow/generate`, {
+      method: "POST",
+      body: { prompt },
+    }),
+
+  applyFlow: (greetingId: string, draft: FlowDraft) =>
+    request<FlowNode[]>(`/api/greeting-messages/${greetingId}/flow/apply`, {
+      method: "POST",
+      body: draft,
+    }),
 
   createNode: (greetingId: string, data: Partial<FlowNode>) =>
     request<FlowNode>(`/api/greeting-messages/${greetingId}/nodes`, {

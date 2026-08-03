@@ -49,7 +49,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { toast } from "sonner"
-import { Plus, Trash2, MessageSquare, Image, X, ArrowLeft, Save, CalendarCheck } from "lucide-react"
+import { Plus, Trash2, MessageSquare, Image, X, ArrowLeft, Save, CalendarCheck, Sparkles, Loader2, Check } from "lucide-react"
 import Link from "next/link"
 import {
   greetingMessageApi,
@@ -57,6 +57,7 @@ import {
   type GreetingMessage,
   type FlowNode,
   type ImagemapData,
+  type FlowDraft,
 } from "@/lib/api"
 
 // --- Custom Node Component ---
@@ -65,7 +66,7 @@ function FlowNodeComponent({ data }: { data: any }) {
   const nodeType = data.nodeType || "text"
 
   return (
-    <div className={`rounded-lg border shadow-sm bg-white min-w-[220px] max-w-[280px] ${isRoot ? "border-blue-400 border-2" : "border-gray-200"}`}>
+    <div className={`rounded-lg border shadow-sm bg-white min-w-[220px] max-w-[280px] ${data.isPreview ? "border-violet-400 border-2 border-dashed" : isRoot ? "border-blue-400 border-2" : "border-gray-200"}`}>
       <Handle type="target" position={Position.Left} className="!bg-gray-400 !w-2.5 !h-2.5" />
 
       <div className={`px-3 py-2 rounded-t-lg text-xs font-medium flex items-center gap-1.5 ${isRoot ? "bg-blue-50 text-blue-700" : nodeType === "imagemap" ? "bg-purple-50 text-purple-700" : nodeType === "book_appointment" ? "bg-green-50 text-green-700" : "bg-gray-50 text-gray-600"}`}>
@@ -134,6 +135,13 @@ export default function FlowEditorPage() {
   const [formGoToNodeId, setFormGoToNodeId] = React.useState<string | null>(null)
   const [formCaptureResponse, setFormCaptureResponse] = React.useState(false)
   const [formUseAiReply, setFormUseAiReply] = React.useState(false)
+
+  // AI generation state
+  const [aiDialogOpen, setAiDialogOpen] = React.useState(false)
+  const [aiPrompt, setAiPrompt] = React.useState("")
+  const [aiGenerating, setAiGenerating] = React.useState(false)
+  const [previewDraft, setPreviewDraft] = React.useState<FlowDraft | null>(null)
+  const [aiApplying, setAiApplying] = React.useState(false)
 
   // Form state
   const [formNodeType, setFormNodeType] = React.useState<"text" | "imagemap" | "book_appointment">("text")
@@ -207,6 +215,83 @@ export default function FlowEditorPage() {
   // Build React Flow nodes/edges from flowNodes + greeting root
   React.useEffect(() => {
     if (!greeting) return
+
+    // Preview mode: render AI-generated draft instead of saved flow
+    if (previewDraft) {
+      const rfNodes: Node[] = []
+      const rfEdges: Edge[] = []
+
+      rfNodes.push({
+        id: "root",
+        type: "flowNode",
+        position: { x: 50, y: 200 },
+        data: {
+          label: previewDraft.rootMessage || greeting.messageText,
+          isRoot: true,
+          isPreview: true,
+          nodeType: "text",
+          quickReplies: previewDraft.rootQuickReplies,
+        },
+      })
+
+      const childrenMap: Record<string, typeof previewDraft.nodes> = {}
+      for (const n of previewDraft.nodes) {
+        const key = n.parentTempId || "root"
+        if (!childrenMap[key]) childrenMap[key] = []
+        childrenMap[key].push(n)
+      }
+
+      const queue: { id: string; depth: number; index: number; parentCount: number }[] = []
+      const rootChildren = childrenMap["root"] || []
+      rootChildren.forEach((child, i) => {
+        queue.push({ id: child.tempId, depth: 1, index: i, parentCount: rootChildren.length })
+      })
+
+      let processed = 0
+      while (processed < queue.length) {
+        const item = queue[processed]
+        processed++
+        const node = previewDraft.nodes.find((n) => n.tempId === item.id)
+        if (!node) continue
+
+        const defaultX = 50 + item.depth * 320
+        const yOffset = (item.index - (item.parentCount - 1) / 2) * 220
+        rfNodes.push({
+          id: node.tempId,
+          type: "flowNode",
+          position: { x: defaultX, y: 200 + yOffset },
+          data: {
+            label: node.nodeType === "imagemap" ? `[Imagemap] ${node.imagemapData?.altText || ""}` : node.messageText,
+            isRoot: false,
+            isPreview: true,
+            nodeType: node.nodeType,
+            triggerText: node.triggerText,
+            quickReplies: node.quickReplies,
+            imagemapData: node.imagemapData,
+          },
+        })
+
+        const sourceId = node.parentTempId || "root"
+        rfEdges.push({
+          id: `e-${sourceId}-${node.tempId}`,
+          source: sourceId,
+          target: node.tempId,
+          animated: true,
+          style: { stroke: "#a78bfa" },
+          label: node.triggerText,
+          labelStyle: { fontSize: 10 },
+        })
+
+        const nodeChildren = childrenMap[node.tempId] || []
+        nodeChildren.forEach((child, i) => {
+          queue.push({ id: child.tempId, depth: item.depth + 1, index: i, parentCount: nodeChildren.length })
+        })
+      }
+
+      setNodes(rfNodes)
+      setEdges(rfEdges)
+      return
+    }
 
     const savedPositions = loadSavedPositions()
     const rfNodes: Node[] = []
@@ -287,7 +372,7 @@ export default function FlowEditorPage() {
 
     setNodes(rfNodes)
     setEdges(rfEdges)
-  }, [greeting, flowNodes, setNodes, setEdges])
+  }, [greeting, flowNodes, previewDraft, setNodes, setEdges])
 
   const onConnect = React.useCallback((connection: Connection) => {
     setEdges((eds) => addEdge({ ...connection, animated: true }, eds))
@@ -413,6 +498,47 @@ export default function FlowEditorPage() {
     fetchData()
   }
 
+  // --- AI Flow Generation ---
+  const handleGenerateFlow = async () => {
+    const prompt = aiPrompt.trim()
+    if (!prompt) {
+      toast.error("กรุณาอธิบายระบบที่ต้องการก่อน")
+      return
+    }
+    setAiGenerating(true)
+    try {
+      const res = await greetingFlowApi.generateFlow(greetingId, prompt)
+      if (res.error || !res.data) {
+        toast.error("Generate ไม่สำเร็จ: " + (res.error || "ไม่ได้รับข้อมูล"))
+        return
+      }
+      setPreviewDraft(res.data)
+      setAiDialogOpen(false)
+      toast.success("AI สร้าง Flow แล้ว — ตรวจสอบ Preview แล้วกด \"ใช้ Flow นี้\" เพื่อบันทึก")
+    } finally {
+      setAiGenerating(false)
+    }
+  }
+
+  const handleApplyDraft = async () => {
+    if (!previewDraft) return
+    if (flowNodes.length > 0 && !confirm(`Flow เดิมทั้งหมด (${flowNodes.length} node) จะถูกลบและแทนที่ด้วย Flow ใหม่จาก AI\nต้องการดำเนินการต่อ?`)) return
+    setAiApplying(true)
+    try {
+      const res = await greetingFlowApi.applyFlow(greetingId, previewDraft)
+      if (res.error) {
+        toast.error("บันทึก Flow ไม่สำเร็จ: " + res.error)
+        return
+      }
+      localStorage.removeItem(positionKey)
+      setPreviewDraft(null)
+      toast.success("บันทึก Flow สำเร็จ")
+      fetchData()
+    } finally {
+      setAiApplying(false)
+    }
+  }
+
   const addQuickReply = () => {
     const label = newQuickReply.trim()
     if (!label) return
@@ -428,10 +554,11 @@ export default function FlowEditorPage() {
 
   // Handle node click to edit
   const onNodeClick = React.useCallback((_: any, node: Node) => {
+    if (previewDraft) return // preview nodes are not editable until applied
     if (node.id === "root") return // root is edited from greeting page
     const fn = flowNodes.find((n) => n.id === node.id)
     if (fn) openEditNodeDialog(fn)
-  }, [flowNodes])
+  }, [flowNodes, previewDraft])
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-full text-muted-foreground">กำลังโหลด...</div>
@@ -495,7 +622,17 @@ export default function FlowEditorPage() {
             <span className="text-sm font-medium">{greeting?.lineAccountName || "Flow"}</span>
           </div>
           <div className="flex items-center gap-2">
-            {availableSlots.length > 0 && (
+            {!previewDraft && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-violet-300 text-violet-700 hover:bg-violet-50 hover:text-violet-800"
+                onClick={() => setAiDialogOpen(true)}
+              >
+                <Sparkles className="h-4 w-4 mr-1" /> Generate with AI
+              </Button>
+            )}
+            {!previewDraft && availableSlots.length > 0 && (
               <Select onValueChange={(val) => {
                 const slot = availableSlots[parseInt(val)]
                 if (slot) openAddNodeDialog(slot.parentId === "root" ? null : slot.parentId, slot.trigger)
@@ -512,11 +649,35 @@ export default function FlowEditorPage() {
                 </SelectContent>
               </Select>
             )}
-            <Button size="sm" onClick={() => openAddNodeDialog(null, "")}>
-              <Plus className="h-4 w-4 mr-1" /> เพิ่ม Node
-            </Button>
+            {!previewDraft && (
+              <Button size="sm" onClick={() => openAddNodeDialog(null, "")}>
+                <Plus className="h-4 w-4 mr-1" /> เพิ่ม Node
+              </Button>
+            )}
           </div>
         </div>
+
+        {/* AI Preview banner */}
+        {previewDraft && (
+          <div className="border-b bg-violet-50 px-4 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm text-violet-800">
+              <Sparkles className="h-4 w-4" />
+              <span className="font-medium">Preview Flow ที่ AI สร้าง ({previewDraft.nodes.length} node)</span>
+              <span className="text-xs text-violet-600">ยังไม่ได้บันทึก — กด &quot;ใช้ Flow นี้&quot; เพื่อบันทึก{flowNodes.length > 0 ? " (Flow เดิมจะถูกแทนที่)" : ""}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setPreviewDraft(null)} disabled={aiApplying}>
+                <X className="h-4 w-4 mr-1" /> ยกเลิก
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => { setPreviewDraft(null); setAiDialogOpen(true) }} disabled={aiApplying}>
+                <Sparkles className="h-4 w-4 mr-1" /> Generate ใหม่
+              </Button>
+              <Button size="sm" className="bg-violet-600 hover:bg-violet-700" onClick={handleApplyDraft} disabled={aiApplying}>
+                {aiApplying ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Check className="h-4 w-4 mr-1" />} ใช้ Flow นี้
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* React Flow Canvas */}
         <div className="flex-1">
@@ -714,6 +875,51 @@ export default function FlowEditorPage() {
               <Button variant="outline">ยกเลิก</Button>
             </DialogClose>
             <Button onClick={handleSaveNode}><Save className="h-4 w-4 mr-1" /> บันทึก</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* AI Generate Dialog */}
+      <Dialog open={aiDialogOpen} onOpenChange={(open) => { if (!aiGenerating) setAiDialogOpen(open) }}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-violet-600" /> Generate Flow with AI
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div className="space-y-2">
+              <Label>อธิบายระบบที่ต้องการ</Label>
+              <Textarea
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                rows={6}
+                placeholder={"เช่น ร้านสปาเปิด 10:00-20:00 มีบริการนวดไทย นวดน้ำมัน และนวดเท้า อยากให้ลูกค้ากดดูรายละเอียดแต่ละบริการพร้อมราคา จองคิวผ่านบอทได้เลย และมีปุ่มสอบถามเพิ่มเติมให้ AI ช่วยตอบ"}
+                disabled={aiGenerating}
+              />
+              <p className="text-xs text-muted-foreground">
+                บอกได้เลยว่าธุรกิจคุณคืออะไร มีบริการอะไรบ้าง อยากให้ลูกค้ากดอะไรได้บ้าง ต้องการระบบจองแบบไหน — AI จะออกแบบ Flow ทั้งหมดให้ แล้วแสดง Preview ให้ตรวจสอบก่อนบันทึก
+              </p>
+            </div>
+            {flowNodes.length > 0 && (
+              <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded p-2">
+                ⚠️ Flow นี้มี {flowNodes.length} node อยู่แล้ว — ถ้ายืนยันใช้ Flow ใหม่จาก AI ของเดิมจะถูกแทนที่ทั้งหมด
+              </p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" disabled={aiGenerating}>ยกเลิก</Button>
+            </DialogClose>
+            <Button onClick={handleGenerateFlow} disabled={aiGenerating} className="bg-violet-600 hover:bg-violet-700">
+              {aiGenerating ? (
+                <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> กำลังสร้าง Flow...</>
+              ) : (
+                <><Sparkles className="h-4 w-4 mr-1" /> Generate</>
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
