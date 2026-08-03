@@ -993,8 +993,11 @@ export const paymentStatusApi = {
 export interface GreetingMessage {
   id: string
   tenantId: string
+  channelType: "line" | "facebook"
   lineAccountId: string
   lineAccountName?: string
+  facebookPageId?: string
+  facebookPageName?: string
   messageText: string
   imageUrl?: string
   quickReplies: string[]
@@ -1008,10 +1011,13 @@ export const greetingMessageApi = {
   list: () => request<GreetingMessage[]>("/api/greeting-messages"),
 
   create: (data: {
-    lineAccountId: string
+    channelType?: "line" | "facebook"
+    lineAccountId?: string
+    facebookPageId?: string
     messageText: string
     imageUrl?: string
     quickReplies?: string[]
+    cooldownMinutes?: number
   }) =>
     request<GreetingMessage>("/api/greeting-messages", {
       method: "POST",
@@ -1027,10 +1033,10 @@ export const greetingMessageApi = {
   delete: (id: string) =>
     request<void>(`/api/greeting-messages/${id}`, { method: "DELETE" }),
 
-  clone: (id: string, lineAccountId?: string) =>
+  clone: (id: string, data?: { channelType?: string; lineAccountId?: string; facebookPageId?: string }) =>
     request<GreetingMessage>(`/api/greeting-messages/${id}/clone`, {
       method: "POST",
-      body: { lineAccountId: lineAccountId || "" },
+      body: data || {},
     }),
 }
 

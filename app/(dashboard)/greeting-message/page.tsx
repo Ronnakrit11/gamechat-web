@@ -34,17 +34,20 @@ import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
 import { Plus, Pencil, Trash2, MessageSquare, X, Zap, GitBranch, Copy } from "lucide-react"
 import Link from "next/link"
-import { greetingMessageApi, lineAccountApi, type GreetingMessage, type LineAccount } from "@/lib/api"
+import { greetingMessageApi, lineAccountApi, facebookPageApi, type GreetingMessage, type LineAccount, type FacebookPage } from "@/lib/api"
 
 export default function GreetingMessagePage() {
   const [greetings, setGreetings] = React.useState<GreetingMessage[]>([])
   const [lineAccounts, setLineAccounts] = React.useState<LineAccount[]>([])
+  const [facebookPages, setFacebookPages] = React.useState<FacebookPage[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [editingGreeting, setEditingGreeting] = React.useState<GreetingMessage | null>(null)
 
   // Form state
+  const [formChannelType, setFormChannelType] = React.useState<"line" | "facebook">("line")
   const [formLineAccountId, setFormLineAccountId] = React.useState("")
+  const [formFacebookPageId, setFormFacebookPageId] = React.useState("")
   const [formMessageText, setFormMessageText] = React.useState("")
   const [formImageUrl, setFormImageUrl] = React.useState("")
   const [formQuickReplies, setFormQuickReplies] = React.useState<string[]>([])
@@ -54,17 +57,21 @@ export default function GreetingMessagePage() {
   // Clone state
   const [isCloneDialogOpen, setIsCloneDialogOpen] = React.useState(false)
   const [cloneSourceId, setCloneSourceId] = React.useState("")
+  const [cloneChannelType, setCloneChannelType] = React.useState<"line" | "facebook">("line")
   const [cloneTargetLineAccountId, setCloneTargetLineAccountId] = React.useState("")
+  const [cloneTargetFacebookPageId, setCloneTargetFacebookPageId] = React.useState("")
 
   const fetchData = React.useCallback(async () => {
     setIsLoading(true)
     try {
-      const [greetingsRes, accountsRes] = await Promise.all([
+      const [greetingsRes, accountsRes, pagesRes] = await Promise.all([
         greetingMessageApi.list(),
         lineAccountApi.list(),
+        facebookPageApi.list(),
       ])
       if (greetingsRes.data) setGreetings(greetingsRes.data)
       if (accountsRes.data) setLineAccounts(accountsRes.data)
+      if (pagesRes.data) setFacebookPages(pagesRes.data)
     } catch (error) {
       console.error("Failed to fetch data:", error)
     } finally {
@@ -77,7 +84,9 @@ export default function GreetingMessagePage() {
   }, [fetchData])
 
   const resetForm = () => {
+    setFormChannelType("line")
     setFormLineAccountId("")
+    setFormFacebookPageId("")
     setFormMessageText("")
     setFormImageUrl("")
     setFormQuickReplies([])
@@ -93,7 +102,9 @@ export default function GreetingMessagePage() {
 
   const openEditDialog = (g: GreetingMessage) => {
     setEditingGreeting(g)
-    setFormLineAccountId(g.lineAccountId)
+    setFormChannelType((g.channelType || "line") as "line" | "facebook")
+    setFormLineAccountId(g.lineAccountId || "")
+    setFormFacebookPageId(g.facebookPageId || "")
     setFormMessageText(g.messageText)
     setFormImageUrl(g.imageUrl || "")
     setFormQuickReplies(g.quickReplies || [])
@@ -122,28 +133,37 @@ export default function GreetingMessagePage() {
   }
 
   const handleSave = async () => {
-    if (!formLineAccountId || !formMessageText) {
+    const accountId = formChannelType === "facebook" ? formFacebookPageId : formLineAccountId
+    if (!accountId || !formMessageText) {
       toast.error("กรุณากรอกข้อมูลให้ครบ")
       return
     }
 
-    const data = {
-      lineAccountId: formLineAccountId,
-      messageText: formMessageText,
-      imageUrl: formImageUrl,
-      quickReplies: formQuickReplies,
-      cooldownMinutes: formCooldownMinutes,
-    }
-
     if (editingGreeting) {
-      const res = await greetingMessageApi.update(editingGreeting.id, data)
+      const res = await greetingMessageApi.update(editingGreeting.id, {
+        channelType: formChannelType,
+        lineAccountId: formChannelType === "line" ? formLineAccountId : "",
+        facebookPageId: formChannelType === "facebook" ? formFacebookPageId : "",
+        messageText: formMessageText,
+        imageUrl: formImageUrl,
+        quickReplies: formQuickReplies,
+        cooldownMinutes: formCooldownMinutes,
+      })
       if (res.error) {
         toast.error("แก้ไขไม่สำเร็จ")
         return
       }
       toast.success("แก้ไข Greeting Message สำเร็จ")
     } else {
-      const res = await greetingMessageApi.create(data)
+      const res = await greetingMessageApi.create({
+        channelType: formChannelType,
+        lineAccountId: formChannelType === "line" ? formLineAccountId : undefined,
+        facebookPageId: formChannelType === "facebook" ? formFacebookPageId : undefined,
+        messageText: formMessageText,
+        imageUrl: formImageUrl,
+        quickReplies: formQuickReplies,
+        cooldownMinutes: formCooldownMinutes,
+      })
       if (res.error) {
         toast.error("สร้างไม่สำเร็จ: " + res.error)
         return
@@ -194,7 +214,7 @@ export default function GreetingMessagePage() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold">Greeting Message</h1>
-            <p className="text-muted-foreground text-sm">ตั้งค่าข้อความต้อนรับอัตโนมัติเมื่อลูกค้าทักมาครั้งแรกทาง LINE</p>
+            <p className="text-muted-foreground text-sm">ตั้งค่าข้อความต้อนรับอัตโนมัติเมื่อลูกค้าทักมาครั้งแรกทาง LINE หรือ Facebook</p>
           </div>
           <Button onClick={openCreateDialog}>
             <Plus className="h-4 w-4 mr-2" />
@@ -215,19 +235,24 @@ export default function GreetingMessagePage() {
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <div>
                     <CardTitle className="text-base flex items-center gap-2">
-                      {g.lineAccountName || "LINE OA"}
+                      {g.channelType === "facebook" ? (g.facebookPageName || "Facebook Page") : (g.lineAccountName || "LINE OA")}
+                      <Badge variant={g.channelType === "facebook" ? "secondary" : "outline"} className="text-xs">
+                        {g.channelType === "facebook" ? "Facebook" : "LINE"}
+                      </Badge>
                       <Badge variant={g.isActive ? "default" : "secondary"}>
                         {g.isActive ? "เปิด" : "ปิด"}
                       </Badge>
                     </CardTitle>
-                    <p className="text-xs text-muted-foreground mt-1">LINE OA: {g.lineAccountName || g.lineAccountId}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {g.channelType === "facebook" ? `Facebook Page: ${g.facebookPageName || g.facebookPageId}` : `LINE OA: ${g.lineAccountName || g.lineAccountId}`}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Switch checked={g.isActive} onCheckedChange={() => handleToggle(g)} />
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditDialog(g)}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" title="Clone" onClick={() => { setCloneSourceId(g.id); setCloneTargetLineAccountId(""); setIsCloneDialogOpen(true) }}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" title="Clone" onClick={() => { setCloneSourceId(g.id); setCloneChannelType((g.channelType || "line") as "line" | "facebook"); setCloneTargetLineAccountId(""); setCloneTargetFacebookPageId(""); setIsCloneDialogOpen(true) }}>
                       <Copy className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(g.id)}>
@@ -277,20 +302,51 @@ export default function GreetingMessagePage() {
 
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label>LINE OA</Label>
-                <Select value={formLineAccountId} onValueChange={setFormLineAccountId}>
+                <Label>ช่องทาง (Channel)</Label>
+                <Select value={formChannelType} onValueChange={(v) => { setFormChannelType(v as "line" | "facebook"); setFormLineAccountId(""); setFormFacebookPageId("") }}>
                   <SelectTrigger>
-                    <SelectValue placeholder="เลือก LINE OA" />
+                    <SelectValue placeholder="เลือกช่องทาง" />
                   </SelectTrigger>
                   <SelectContent>
-                    {lineAccounts.map((acc) => (
-                      <SelectItem key={acc.id} value={acc.id}>
-                        {acc.name}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="line">LINE OA</SelectItem>
+                    <SelectItem value="facebook">Facebook Page</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+
+              {formChannelType === "line" ? (
+                <div className="space-y-2">
+                  <Label>LINE OA</Label>
+                  <Select value={formLineAccountId} onValueChange={setFormLineAccountId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="เลือก LINE OA" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {lineAccounts.map((acc) => (
+                        <SelectItem key={acc.id} value={acc.id}>
+                          {acc.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label>Facebook Page</Label>
+                  <Select value={formFacebookPageId} onValueChange={setFormFacebookPageId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="เลือก Facebook Page" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {facebookPages.map((page) => (
+                        <SelectItem key={page.id} value={page.id}>
+                          {page.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label>ข้อความต้อนรับ</Label>
@@ -320,7 +376,7 @@ export default function GreetingMessagePage() {
 
               <div className="space-y-2">
                 <Label>Quick Reply (ปุ่มตอบเร็ว)</Label>
-                <p className="text-xs text-muted-foreground">ปุ่มจะแสดงใต้ข้อความใน LINE ให้ลูกค้ากดตอบได้ทันที (สูงสุด 13 ปุ่ม, ไม่เกิน 20 ตัวอักษร/ปุ่ม)</p>
+                <p className="text-xs text-muted-foreground">ปุ่มจะแสดงใต้ข้อความใน {formChannelType === "facebook" ? "Facebook Messenger" : "LINE"} ให้ลูกค้ากดตอบได้ทันที (สูงสุด 13 ปุ่ม, ไม่เกิน 20 ตัวอักษร/ปุ่ม)</p>
                 <div className="flex gap-2">
                   <Input
                     value={newQuickReply}
@@ -364,25 +420,60 @@ export default function GreetingMessagePage() {
               <DialogTitle>Clone Greeting Message</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-2">
-              <p className="text-sm text-muted-foreground">เลือก LINE OA ปลายทางที่จะ clone ไป (รวม Flow ทั้งหมด)</p>
+              <p className="text-sm text-muted-foreground">เลือกช่องทางและปลายทางที่จะ clone ไป (รวม Flow ทั้งหมด)</p>
               <div className="space-y-2">
-                <Label>LINE OA ปลายทาง</Label>
-                <Select value={cloneTargetLineAccountId} onValueChange={setCloneTargetLineAccountId}>
-                  <SelectTrigger><SelectValue placeholder="เลือก LINE OA..." /></SelectTrigger>
+                <Label>ช่องทางปลายทาง</Label>
+                <Select value={cloneChannelType} onValueChange={(v) => { setCloneChannelType(v as "line" | "facebook"); setCloneTargetLineAccountId(""); setCloneTargetFacebookPageId("") }}>
+                  <SelectTrigger><SelectValue placeholder="เลือกช่องทาง..." /></SelectTrigger>
                   <SelectContent>
-                    {lineAccounts.map((acc) => (
-                      <SelectItem key={acc.id} value={acc.id}>{acc.name || acc.id}</SelectItem>
-                    ))}
+                    <SelectItem value="line">LINE OA</SelectItem>
+                    <SelectItem value="facebook">Facebook Page</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+              {cloneChannelType === "line" ? (
+                <div className="space-y-2">
+                  <Label>LINE OA ปลายทาง</Label>
+                  <Select value={cloneTargetLineAccountId} onValueChange={setCloneTargetLineAccountId}>
+                    <SelectTrigger><SelectValue placeholder="เลือก LINE OA..." /></SelectTrigger>
+                    <SelectContent>
+                      {lineAccounts.map((acc) => (
+                        <SelectItem key={acc.id} value={acc.id}>{acc.name || acc.id}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label>Facebook Page ปลายทาง</Label>
+                  <Select value={cloneTargetFacebookPageId} onValueChange={setCloneTargetFacebookPageId}>
+                    <SelectTrigger><SelectValue placeholder="เลือก Facebook Page..." /></SelectTrigger>
+                    <SelectContent>
+                      {facebookPages.map((page) => (
+                        <SelectItem key={page.id} value={page.id}>{page.name || page.id}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
             <DialogFooter>
               <DialogClose asChild>
                 <Button variant="outline">ยกเลิก</Button>
               </DialogClose>
               <Button onClick={async () => {
-                const res = await greetingMessageApi.clone(cloneSourceId, cloneTargetLineAccountId)
+                const targetId = cloneChannelType === "facebook" ? cloneTargetFacebookPageId : cloneTargetLineAccountId
+                if (!targetId) {
+                  toast.error("กรุณาเลือกปลายทาง")
+                  return
+                }
+                const cloneData: Record<string, string> = { channelType: cloneChannelType }
+                if (cloneChannelType === "facebook") {
+                  cloneData.facebookPageId = cloneTargetFacebookPageId
+                } else {
+                  cloneData.lineAccountId = cloneTargetLineAccountId
+                }
+                const res = await greetingMessageApi.clone(cloneSourceId, cloneData)
                 if (res.error) {
                   toast.error("Clone ไม่สำเร็จ: " + res.error)
                   return
