@@ -275,8 +275,9 @@ export default function FacebookChannelsPage() {
               setMenuPage(null)
               // Refresh enabled status after closing
               facebookPageApi.getPersistentMenu(menuPage.id).then((r) => {
-                if (r.data) {
-                  setMenuEnabledMap((m) => ({ ...m, [menuPage.id]: r.data.enabled }))
+                const data = r.data
+                if (data) {
+                  setMenuEnabledMap((m) => ({ ...m, [menuPage.id]: data.enabled }))
                 }
               }).catch(() => {})
             }
