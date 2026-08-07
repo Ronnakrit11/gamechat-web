@@ -12,12 +12,24 @@ class WebSocketClient {
   private url: string
   private handlers: Map<string, Set<MessageHandler>> = new Map()
   private reconnectAttempts = 0
-  private maxReconnectAttempts = 5
-  private reconnectDelay = 1000
+  private baseReconnectDelay = 1000
+  private maxReconnectDelay = 30000
   private isConnecting = false
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(url?: string) {
     this.url = url || process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:3002/ws"
+
+    if (typeof window !== "undefined") {
+      // Recover quickly when the tab regains focus or the network comes back,
+      // instead of waiting for the next scheduled backoff attempt.
+      window.addEventListener("online", () => this.connect().catch(() => {}))
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          this.connect().catch(() => {})
+        }
+      })
+    }
   }
 
   connect(): Promise<void> {
@@ -30,6 +42,11 @@ class WebSocketClient {
       if (this.isConnecting) {
         resolve()
         return
+      }
+
+      if (this.reconnectTimer) {
+        clearTimeout(this.reconnectTimer)
+        this.reconnectTimer = null
       }
 
       this.isConnecting = true
@@ -82,17 +99,20 @@ class WebSocketClient {
   }
 
   private attemptReconnect(): void {
-    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      console.log("Max reconnect attempts reached")
-      return
-    }
+    // Keep retrying indefinitely — losing the socket must never require a
+    // manual page refresh to get realtime messages flowing again.
+    if (this.reconnectTimer) return
 
     this.reconnectAttempts++
-    const delay = this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1)
+    const delay = Math.min(
+      this.baseReconnectDelay * Math.pow(2, this.reconnectAttempts - 1),
+      this.maxReconnectDelay
+    )
 
     console.log(`Attempting to reconnect in ${delay}ms (attempt ${this.reconnectAttempts})`)
 
-    setTimeout(() => {
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
       this.connect().catch(console.error)
     }, delay)
   }
