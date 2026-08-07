@@ -2,6 +2,7 @@ const STORAGE_KEY = "sidebar_sections"
 
 export const TOGGLEABLE_SECTIONS: { key: string; label: string; description: string }[] = [
   { key: "คลินิก", label: "คลินิก", description: "ทะเบียนคนไข้, นัดหมาย, แพทย์, คลังยา, OPD" },
+  { key: "แพทย์แผนไทย", label: "แพทย์แผนไทย", description: "เวชระเบียนแผนไทย, การรักษา, สูตรยาสมุนไพร, แพ็กเกจ, นัดหมาย, แบบประเมิน" },
   { key: "สปา / นวด", label: "สปา / นวด", description: "จองคิว, เทอราปิสต์, บริการสปา, ห้องนวด" },
   { key: "โชว์รูม / ศูนย์ซ่อม", label: "โชว์รูม / ศูนย์ซ่อม", description: "รถในสต็อก, จองรถ, งานซ่อม, อะไหล่" },
   { key: "คลังสินค้า", label: "คลังสินค้า", description: "สินค้า/วัตถุดิบ, รับเข้า/จ่ายออก, ตรวจนับสต็อก" },

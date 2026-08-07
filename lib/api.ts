@@ -3319,6 +3319,357 @@ export const platformAccountApi = {
   delete: (id: string) => request<void>(`/api/platform/accounts/${id}`, { method: "DELETE" }),
 }
 
+// =============================================
+// Thai Traditional Medicine (TTM) Module
+// =============================================
+
+export interface TTMRecord {
+  id: string
+  tenantId: string
+  patientId: string
+  recordNumber: string
+  visitDate: string
+  chiefComplaint: string
+  presentIllness: string
+  ttmHistory: string
+  dominantElement: string
+  ttmSymptoms: string
+  diagnosis: string
+  diseaseGroup: string
+  soapSubjective: string
+  soapObjective: string
+  soapAssessment: string
+  soapPlan: string
+  status: string
+  notes: string
+  createdBy: string
+  patientName?: string
+  images?: TTMRecordImage[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TTMRecordImage {
+  id: string
+  recordId: string
+  imageUrl: string
+  caption: string
+  sortOrder: number
+  createdAt: string
+}
+
+export interface TTMTreatmentType {
+  id: string
+  tenantId: string
+  name: string
+  category: string
+  defaultDurationMin: number
+  price: number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TTMTreatment {
+  id: string
+  tenantId: string
+  recordId: string
+  patientId: string
+  treatmentTypeId: string
+  treatmentName?: string
+  durationMin: number
+  positions: string
+  therapistId: string
+  therapistName?: string
+  notes: string
+  treatedAt: string
+  patientName?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TTMHerb {
+  id: string
+  tenantId: string
+  name: string
+  thaiName: string
+  properties: string
+  unit: string
+  stock: number
+  minStock: number
+  expiryDate?: string | null
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TTMFormulaItem {
+  id?: string
+  formulaId?: string
+  herbId: string
+  herbName?: string
+  amount: number
+  unit: string
+}
+
+export interface TTMFormula {
+  id: string
+  tenantId: string
+  name: string
+  formulaType: string
+  indication: string
+  usageInstruction: string
+  isActive: boolean
+  items?: TTMFormulaItem[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TTMPrescriptionItem {
+  id?: string
+  prescriptionId?: string
+  formulaId: string
+  formulaName?: string
+  herbId: string
+  herbName?: string
+  amount: number
+  adjustedAmount: number
+  unit: string
+  usageInstruction: string
+}
+
+export interface TTMPrescription {
+  id: string
+  tenantId: string
+  recordId: string
+  patientId: string
+  doctorId: string
+  status: string
+  notes: string
+  items?: TTMPrescriptionItem[]
+  patientName?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TTMPackageItem {
+  id?: string
+  packageId?: string
+  treatmentTypeId: string
+  treatmentName?: string
+  sessions: number
+  sortOrder: number
+}
+
+export interface TTMPackage {
+  id: string
+  tenantId: string
+  name: string
+  description: string
+  originalPrice: number
+  sellingPrice: number
+  totalSessions: number
+  validityDays: number
+  isActive: boolean
+  items?: TTMPackageItem[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TTMPackagePurchase {
+  id: string
+  tenantId: string
+  packageId: string
+  packageName?: string
+  patientId: string
+  patientName?: string
+  purchaseNumber: string
+  pricePaid: number
+  totalSessions: number
+  usedSessions: number
+  remainingSessions: number
+  status: string
+  purchasedAt: string
+  expiresAt?: string | null
+  notes: string
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TTMPackageUsageLog {
+  id: string
+  tenantId: string
+  purchaseId: string
+  packageItemId: string
+  treatmentTypeId: string
+  treatmentName: string
+  therapistId: string
+  patientId: string
+  patientName?: string
+  notes: string
+  usedAt: string
+  createdBy: string
+  createdAt: string
+}
+
+export interface TTMAppointment {
+  id: string
+  tenantId: string
+  patientId: string
+  appointmentType: string
+  appointmentDate: string
+  startTime: string
+  endTime: string
+  packagePurchaseId: string
+  therapistId: string
+  status: string
+  notes: string
+  patientName?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TTMAssessment {
+  id: string
+  tenantId: string
+  patientId: string
+  recordId: string
+  treatmentId: string
+  phase: string
+  painScore: number
+  romData: string
+  notes: string
+  assessedAt: string
+  patientName?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TTMAssessmentCompare {
+  pre: TTMAssessment | null
+  post: TTMAssessment | null
+}
+
+export const ttmRecordApi = {
+  list: (date?: string, patientId?: string) => {
+    const params = new URLSearchParams()
+    if (date) params.set("date", date)
+    if (patientId) params.set("patientId", patientId)
+    return request<TTMRecord[]>(`/api/ttm/records?${params.toString()}`)
+  },
+  get: (id: string) => request<TTMRecord>(`/api/ttm/records/${id}`),
+  create: (data: Partial<TTMRecord>) => request<TTMRecord>("/api/ttm/records", { method: "POST", body: data }),
+  update: (id: string, data: Partial<TTMRecord>) => request<TTMRecord>(`/api/ttm/records/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/ttm/records/${id}`, { method: "DELETE" }),
+  listImages: (recordId: string) => request<TTMRecordImage[]>(`/api/ttm/records/${recordId}/images`),
+  addImage: (recordId: string, data: { imageUrl: string; caption?: string; sortOrder?: number }) =>
+    request<TTMRecordImage>(`/api/ttm/records/${recordId}/images`, { method: "POST", body: data }),
+  deleteImage: (recordId: string, imageId: string) =>
+    request<void>(`/api/ttm/records/${recordId}/images/${imageId}`, { method: "DELETE" }),
+}
+
+export const ttmTreatmentTypeApi = {
+  list: () => request<TTMTreatmentType[]>("/api/ttm/treatment-types"),
+  create: (data: Partial<TTMTreatmentType>) => request<TTMTreatmentType>("/api/ttm/treatment-types", { method: "POST", body: data }),
+  update: (id: string, data: Partial<TTMTreatmentType>) => request<TTMTreatmentType>(`/api/ttm/treatment-types/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/ttm/treatment-types/${id}`, { method: "DELETE" }),
+}
+
+export const ttmTreatmentApi = {
+  list: (patientId?: string, recordId?: string) => {
+    const params = new URLSearchParams()
+    if (patientId) params.set("patientId", patientId)
+    if (recordId) params.set("recordId", recordId)
+    return request<TTMTreatment[]>(`/api/ttm/treatments?${params.toString()}`)
+  },
+  get: (id: string) => request<TTMTreatment>(`/api/ttm/treatments/${id}`),
+  create: (data: Partial<TTMTreatment>) => request<TTMTreatment>("/api/ttm/treatments", { method: "POST", body: data }),
+  update: (id: string, data: Partial<TTMTreatment>) => request<TTMTreatment>(`/api/ttm/treatments/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/ttm/treatments/${id}`, { method: "DELETE" }),
+}
+
+export const ttmHerbApi = {
+  list: () => request<TTMHerb[]>("/api/ttm/herbs"),
+  create: (data: Partial<TTMHerb>) => request<TTMHerb>("/api/ttm/herbs", { method: "POST", body: data }),
+  update: (id: string, data: Partial<TTMHerb>) => request<TTMHerb>(`/api/ttm/herbs/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/ttm/herbs/${id}`, { method: "DELETE" }),
+  listLowStock: () => request<TTMHerb[]>("/api/ttm/herbs/low-stock"),
+  listExpiring: (days?: number) => request<TTMHerb[]>(`/api/ttm/herbs/expiring?days=${days ?? 30}`),
+  adjustStock: (id: string, delta: number) => request<{ success: boolean }>(`/api/ttm/herbs/${id}/adjust-stock`, { method: "POST", body: { delta } }),
+}
+
+export const ttmFormulaApi = {
+  list: (type?: string) => request<TTMFormula[]>(`/api/ttm/formulas${type ? `?type=${type}` : ""}`),
+  get: (id: string) => request<TTMFormula>(`/api/ttm/formulas/${id}`),
+  create: (data: Partial<TTMFormula> & { items?: TTMFormulaItem[] }) => request<TTMFormula>("/api/ttm/formulas", { method: "POST", body: data }),
+  update: (id: string, data: Partial<TTMFormula> & { items?: TTMFormulaItem[] }) => request<TTMFormula>(`/api/ttm/formulas/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/ttm/formulas/${id}`, { method: "DELETE" }),
+}
+
+export const ttmPrescriptionApi = {
+  list: (patientId?: string) => request<TTMPrescription[]>(`/api/ttm/prescriptions${patientId ? `?patientId=${patientId}` : ""}`),
+  get: (id: string) => request<TTMPrescription>(`/api/ttm/prescriptions/${id}`),
+  create: (data: Partial<TTMPrescription> & { items?: TTMPrescriptionItem[] }) => request<TTMPrescription>("/api/ttm/prescriptions", { method: "POST", body: data }),
+  updateStatus: (id: string, status: string) => request<{ success: boolean }>(`/api/ttm/prescriptions/${id}/status`, { method: "PUT", body: { status } }),
+}
+
+export const ttmPackageApi = {
+  list: () => request<TTMPackage[]>("/api/ttm/packages"),
+  get: (id: string) => request<TTMPackage>(`/api/ttm/packages/${id}`),
+  create: (data: Partial<TTMPackage> & { items?: TTMPackageItem[] }) => request<TTMPackage>("/api/ttm/packages", { method: "POST", body: data }),
+  update: (id: string, data: Partial<TTMPackage> & { items?: TTMPackageItem[] }) => request<TTMPackage>(`/api/ttm/packages/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/ttm/packages/${id}`, { method: "DELETE" }),
+}
+
+export const ttmPackagePurchaseApi = {
+  list: (patientId?: string, status?: string) => {
+    const params = new URLSearchParams()
+    if (patientId) params.set("patientId", patientId)
+    if (status) params.set("status", status)
+    return request<TTMPackagePurchase[]>(`/api/ttm/package-purchases?${params.toString()}`)
+  },
+  get: (id: string) => request<TTMPackagePurchase>(`/api/ttm/package-purchases/${id}`),
+  create: (data: { packageId: string; patientId: string; pricePaid?: number; notes?: string; createdBy?: string }) =>
+    request<TTMPackagePurchase>("/api/ttm/package-purchases", { method: "POST", body: data }),
+  useSession: (id: string, data: { packageItemId?: string; therapistId?: string; notes?: string; createdBy?: string }) =>
+    request<TTMPackageUsageLog>(`/api/ttm/package-purchases/${id}/use`, { method: "POST", body: data }),
+}
+
+export const ttmPackageUsageLogApi = {
+  list: (purchaseId?: string) => request<TTMPackageUsageLog[]>(`/api/ttm/package-usage-logs${purchaseId ? `?purchaseId=${purchaseId}` : ""}`),
+}
+
+export const ttmAppointmentApi = {
+  list: (date?: string, type?: string) => {
+    const params = new URLSearchParams()
+    if (date) params.set("date", date)
+    if (type) params.set("type", type)
+    return request<TTMAppointment[]>(`/api/ttm/appointments?${params.toString()}`)
+  },
+  get: (id: string) => request<TTMAppointment>(`/api/ttm/appointments/${id}`),
+  create: (data: Partial<TTMAppointment>) => request<TTMAppointment>("/api/ttm/appointments", { method: "POST", body: data }),
+  update: (id: string, data: Partial<TTMAppointment>) => request<TTMAppointment>(`/api/ttm/appointments/${id}`, { method: "PUT", body: data }),
+  updateStatus: (id: string, status: string) => request<{ success: boolean }>(`/api/ttm/appointments/${id}/status`, { method: "PUT", body: { status } }),
+  delete: (id: string) => request<void>(`/api/ttm/appointments/${id}`, { method: "DELETE" }),
+}
+
+export const ttmAssessmentApi = {
+  list: (patientId?: string, recordId?: string, phase?: string) => {
+    const params = new URLSearchParams()
+    if (patientId) params.set("patientId", patientId)
+    if (recordId) params.set("recordId", recordId)
+    if (phase) params.set("phase", phase)
+    return request<TTMAssessment[]>(`/api/ttm/assessments?${params.toString()}`)
+  },
+  get: (id: string) => request<TTMAssessment>(`/api/ttm/assessments/${id}`),
+  create: (data: Partial<TTMAssessment>) => request<TTMAssessment>("/api/ttm/assessments", { method: "POST", body: data }),
+  update: (id: string, data: Partial<TTMAssessment>) => request<TTMAssessment>(`/api/ttm/assessments/${id}`, { method: "PUT", body: data }),
+  delete: (id: string) => request<void>(`/api/ttm/assessments/${id}`, { method: "DELETE" }),
+  compare: (patientId: string, recordId?: string) =>
+    request<TTMAssessmentCompare>(`/api/ttm/assessments/compare?patientId=${patientId}${recordId ? `&recordId=${recordId}` : ""}`),
+}
+
 export default {
   auth: authApi,
   lineAccount: lineAccountApi,
@@ -3393,4 +3744,15 @@ export default {
   platformPackage: platformPackageApi,
   platformTenant: platformTenantApi,
   platformAccount: platformAccountApi,
+  ttmRecord: ttmRecordApi,
+  ttmTreatmentType: ttmTreatmentTypeApi,
+  ttmTreatment: ttmTreatmentApi,
+  ttmHerb: ttmHerbApi,
+  ttmFormula: ttmFormulaApi,
+  ttmPrescription: ttmPrescriptionApi,
+  ttmPackage: ttmPackageApi,
+  ttmPackagePurchase: ttmPackagePurchaseApi,
+  ttmPackageUsageLog: ttmPackageUsageLogApi,
+  ttmAppointment: ttmAppointmentApi,
+  ttmAssessment: ttmAssessmentApi,
 }

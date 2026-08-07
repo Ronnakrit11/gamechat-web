@@ -49,6 +49,10 @@ import {
   ScanLine,
   Code2,
   ShieldCheck,
+  Leaf,
+  HandHeart,
+  Flower2,
+  FlaskRound,
 } from "lucide-react"
 
 import { NavUser } from "@/components/nav-user"
@@ -165,6 +169,17 @@ const navSections = [
       { title: "คลังยา", url: "/medications", icon: Pill, ownerOnly: true },
       { title: "OPD วันนี้", url: "/opd-visits", icon: FileText, ownerOnly: true },
       { title: "ตั้งค่าฟอร์ม", url: "/form-settings", icon: ClipboardEdit, ownerOnly: true },
+    ],
+  },
+  {
+    label: "แพทย์แผนไทย",
+    items: [
+      { title: "เวชระเบียนแพทย์แผนไทย", url: "/ttm-records", icon: Leaf, ownerOnly: true },
+      { title: "การรักษา", url: "/ttm-treatments", icon: HandHeart, ownerOnly: true },
+      { title: "สูตรยาสมุนไพร", url: "/ttm-formulas", icon: FlaskRound, ownerOnly: true },
+      { title: "แพ็กเกจการรักษา", url: "/ttm-packages", icon: Package, ownerOnly: true },
+      { title: "นัดหมาย", url: "/ttm-appointments", icon: CalendarDays, ownerOnly: true },
+      { title: "แบบประเมิน", url: "/ttm-assessments", icon: Activity, ownerOnly: true },
     ],
   },
   {
