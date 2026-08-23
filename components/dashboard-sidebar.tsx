@@ -15,7 +15,6 @@ import {
   Instagram,
   Send,
   Radio,
-  Crown,
   BarChart3,
   Clock,
   Bell,
@@ -152,7 +151,6 @@ const navSections = [
     items: [
       { title: "เเอดมิน", url: "/admins", icon: Users },
       { title: "กราฟการทำงาน", url: "/admin-stats", icon: BarChart3, ownerOnly: true },
-      { title: "ผู้ดูเเลระบบ", url: "/owner", icon: Crown, ownerOnly: true },
       { title: "เทเลแกรมแจ้งเตือน", url: "/telegram-notify", icon: Bell, ownerOnly: true },
     ],
   },
