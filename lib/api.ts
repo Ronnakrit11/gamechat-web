@@ -101,6 +101,13 @@ export const authApi = {
       true // skipAuth - don't send old token for register
     ),
 
+  googleSignIn: (credential: string) =>
+    request<{ token: string; user: { id: string; email: string; name: string }; isNewUser: boolean }>(
+      "/api/auth/google",
+      { method: "POST", body: { credential } },
+      true // skipAuth - don't send old token for sign-in
+    ),
+
   me: () =>
     request<{ id: string; email: string; name: string }>("/api/auth/me"),
 

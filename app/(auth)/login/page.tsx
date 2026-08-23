@@ -1,14 +1,34 @@
 "use client"
 
 import * as React from "react"
+import Script from "next/script"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { MessageSquare, KeyRound, ArrowLeft } from "lucide-react"
 import { authApi, adminApi } from "@/lib/api"
+
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: {
+            client_id: string
+            callback: (response: { credential: string }) => void
+          }) => void
+          renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void
+        }
+      }
+    }
+  }
+}
 
 function getRoleFromToken(token: string): string {
   try {
@@ -35,10 +55,55 @@ export default function LoginPage() {
   const [adminName, setAdminName] = React.useState("")
   const [otpCode, setOtpCode] = React.useState("")
 
+  // Google Sign-In
+  const googleButtonRef = React.useRef<HTMLDivElement>(null)
+  const [googleReady, setGoogleReady] = React.useState(false)
+
   // Clear any old/invalid token when visiting login page
   React.useEffect(() => {
     localStorage.removeItem("token")
   }, [])
+
+  const handleGoogleCredential = React.useCallback(async (response: { credential: string }) => {
+    setIsLoading(true)
+    setError("")
+
+    const res = await authApi.googleSignIn(response.credential)
+    if (!res.data) {
+      setError(res.error || "เข้าสู่ระบบด้วย Google ไม่สำเร็จ")
+      setIsLoading(false)
+      return
+    }
+
+    localStorage.setItem("token", res.data.token)
+    const destination = redirectPathForRole(getRoleFromToken(res.data.token))
+
+    if (res.data.isNewUser) {
+      toast.success("ยินดีต้อนรับ! คุณได้รับสิทธิ์ทดลองใช้งานฟรี 7 วัน 🎉", { duration: 3000 })
+      setTimeout(() => router.push(destination), 1200)
+    } else {
+      router.push(destination)
+    }
+  }, [router])
+
+  // Initialize the Google Identity Services button once its script has
+  // loaded and the button's container div is mounted (i.e. not on the OTP screen).
+  React.useEffect(() => {
+    if (!googleReady || requireOTP || !GOOGLE_CLIENT_ID) return
+    if (!window.google || !googleButtonRef.current) return
+
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: handleGoogleCredential,
+    })
+    window.google.accounts.id.renderButton(googleButtonRef.current, {
+      type: "standard",
+      theme: "outline",
+      size: "large",
+      width: 336,
+      text: "continue_with",
+    })
+  }, [googleReady, requireOTP, handleGoogleCredential])
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -164,6 +229,14 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
+      {GOOGLE_CLIENT_ID && (
+        <Script
+          src="https://accounts.google.com/gsi/client"
+          async
+          defer
+          onLoad={() => setGoogleReady(true)}
+        />
+      )}
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
@@ -177,12 +250,29 @@ export default function LoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={onSubmit} className="space-y-4">
-            {error && (
-              <div className="bg-destructive/10 text-destructive text-sm p-3 rounded-md">
-                {error}
+          {error && (
+            <div className="bg-destructive/10 text-destructive text-sm p-3 rounded-md mb-4">
+              {error}
+            </div>
+          )}
+
+          {GOOGLE_CLIENT_ID && (
+            <>
+              <div className="flex justify-center mb-4">
+                <div ref={googleButtonRef} />
               </div>
-            )}
+              <div className="relative mb-4">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-card px-2 text-muted-foreground">หรือ</span>
+                </div>
+              </div>
+            </>
+          )}
+
+          <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
