@@ -195,7 +195,7 @@ export default function InstagramChannelsPage() {
                     onChange={(e) => setFormData({ ...formData, accessToken: e.target.value })}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Requires instagram_business_basic and instagram_business_manage_messages permissions
+                    Requires instagram_basic and instagram_manage_messages permissions
                   </p>
                 </div>
               </div>
