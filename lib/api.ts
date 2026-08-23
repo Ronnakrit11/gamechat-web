@@ -3302,6 +3302,7 @@ export interface PlatformPackage {
   durationDays: number
   modules: string[]
   isActive: boolean
+  isDefaultTrial: boolean
   createdAt: string
   updatedAt: string
 }
@@ -3332,10 +3333,10 @@ export const platformModuleApi = {
 export const platformPackageApi = {
   list: () => request<PlatformPackage[]>("/api/platform/packages"),
 
-  create: (data: { name: string; description?: string; durationDays: number; modules: string[]; isActive: boolean }) =>
+  create: (data: { name: string; description?: string; durationDays: number; modules: string[]; isActive: boolean; isDefaultTrial?: boolean }) =>
     request<PlatformPackage>("/api/platform/packages", { method: "POST", body: data }),
 
-  update: (id: string, data: { name: string; description?: string; durationDays: number; modules: string[]; isActive: boolean }) =>
+  update: (id: string, data: { name: string; description?: string; durationDays: number; modules: string[]; isActive: boolean; isDefaultTrial?: boolean }) =>
     request<PlatformPackage>(`/api/platform/packages/${id}`, { method: "PUT", body: data }),
 
   delete: (id: string) => request<void>(`/api/platform/packages/${id}`, { method: "DELETE" }),

@@ -64,6 +64,7 @@ export default function PlatformPackagesPage() {
     durationDays: 30,
     modules: [] as string[],
     isActive: true,
+    isDefaultTrial: false,
   })
 
   const moduleGroups = React.useMemo(() => {
@@ -98,7 +99,7 @@ export default function PlatformPackagesPage() {
 
   const openCreateDialog = () => {
     setEditingPackage(null)
-    setFormData({ name: "", description: "", durationDays: 30, modules: [], isActive: true })
+    setFormData({ name: "", description: "", durationDays: 30, modules: [], isActive: true, isDefaultTrial: false })
     setIsDialogOpen(true)
   }
 
@@ -110,6 +111,7 @@ export default function PlatformPackagesPage() {
       durationDays: pkg.durationDays,
       modules: pkg.modules || [],
       isActive: pkg.isActive,
+      isDefaultTrial: pkg.isDefaultTrial,
     })
     setIsDialogOpen(true)
   }
@@ -249,7 +251,14 @@ export default function PlatformPackagesPage() {
                   <TableRow key={pkg.id}>
                     <TableCell>
                       <div>
-                        <div className="font-medium">{pkg.name}</div>
+                        <div className="font-medium flex items-center gap-1.5">
+                          {pkg.name}
+                          {pkg.isDefaultTrial && (
+                            <Badge variant="outline" className="text-xs bg-purple-500/10 text-purple-700 border-purple-200">
+                              Trial เริ่มต้น
+                            </Badge>
+                          )}
+                        </div>
                         {pkg.description && (
                           <div className="text-sm text-muted-foreground">{pkg.description}</div>
                         )}
@@ -384,6 +393,17 @@ export default function PlatformPackagesPage() {
               <Switch
                 checked={formData.isActive}
                 onCheckedChange={(checked) => setFormData({ ...formData, isActive: checked })}
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label>แพคเกจทดลองเริ่มต้น (Google Sign-In)</Label>
+                <p className="text-sm text-muted-foreground">มอบแพคเกจนี้ให้อัตโนมัติเมื่อมีคนสมัครใหม่ผ่าน Google — เลือกได้ทีละ 1 แพคเกจ</p>
+              </div>
+              <Switch
+                checked={formData.isDefaultTrial}
+                onCheckedChange={(checked) => setFormData({ ...formData, isDefaultTrial: checked })}
               />
             </div>
           </div>
