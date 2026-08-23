@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Plus, Trash2, Edit, UserCog, Loader2 } from "lucide-react"
+import { Trash2, Edit, UserCog, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -17,7 +17,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -53,20 +52,11 @@ import { userApi, packageApi, type User, type Package } from "@/lib/api"
 export default function OwnerDashboardPage() {
   const [users, setUsers] = React.useState<User[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
-  const [isCreateOpen, setIsCreateOpen] = React.useState(false)
   const [isEditOpen, setIsEditOpen] = React.useState(false)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [selectedUser, setSelectedUser] = React.useState<User | null>(null)
 
   const [packages, setPackages] = React.useState<Package[]>([])
-
-  const [createForm, setCreateForm] = React.useState({
-    email: "",
-    password: "",
-    name: "",
-    role: "user",
-    package_id: "",
-  })
 
   const [editForm, setEditForm] = React.useState({
     name: "",
@@ -95,26 +85,6 @@ export default function OwnerDashboardPage() {
       toast.error(response.error)
     }
     setIsLoading(false)
-  }
-
-  const handleCreate = async () => {
-    if (!createForm.email || !createForm.password || !createForm.name) {
-      toast.error("Please fill in all required fields")
-      return
-    }
-
-    setIsSubmitting(true)
-    const response = await userApi.create(createForm)
-    setIsSubmitting(false)
-
-    if (response.data) {
-      setUsers([response.data, ...users])
-      setIsCreateOpen(false)
-      setCreateForm({ email: "", password: "", name: "", role: "user", package_id: "" })
-      toast.success("User created successfully")
-    } else {
-      toast.error(response.error || "Failed to create user")
-    }
   }
 
   const handleEdit = async () => {
@@ -191,121 +161,6 @@ export default function OwnerDashboardPage() {
               Manage users who can access your workspace
             </p>
           </div>
-          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="mr-2 h-4 w-4" />
-                Add User
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
-              <DialogHeader>
-                <DialogTitle>Create New User</DialogTitle>
-                <DialogDescription>
-                  Add a new user to your workspace. They will be able to login with these credentials.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-4 py-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="name">Name *</Label>
-                  <Input
-                    id="name"
-                    placeholder="John Doe"
-                    value={createForm.name}
-                    onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="email">Email *</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="john@example.com"
-                    value={createForm.email}
-                    onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="password">Password *</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="••••••••"
-                    value={createForm.password}
-                    onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="role">Role</Label>
-                  <Select
-                    value={createForm.role}
-                    onValueChange={(value) => setCreateForm({ ...createForm, role: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select role" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="user">User</SelectItem>
-                      <SelectItem value="owner">Owner</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    {createForm.role === "owner"
-                      ? "Owner จะได้ Workspace ใหม่แยกต่างหาก พร้อมสาขาและข้อมูลของตัวเอง"
-                      : "Users can only access Inbox."}
-                  </p>
-                </div>
-                {createForm.role === "user" && (
-                  <div className="grid gap-2">
-                    <Label>Package</Label>
-                    <Select
-                      value={createForm.package_id}
-                      onValueChange={(value) => setCreateForm({ ...createForm, package_id: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select package" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {packages.map((pkg) => (
-                          <SelectItem key={pkg.id} value={pkg.id}>
-                            {pkg.name} ({pkg.durationDays} days)
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {createForm.package_id && (
-                      <div className="text-xs text-muted-foreground space-y-1 mt-2 p-3 bg-muted rounded-md">
-                        {(() => {
-                          const pkg = packages.find(p => p.id === createForm.package_id)
-                          if (!pkg) return null
-                          return (
-                            <>
-                              <p className="font-medium">Package Limits:</p>
-                              <p>• LINE: {pkg.maxLineAccounts} accounts</p>
-                              <p>• WhatsApp: {pkg.maxWhatsappAccounts} accounts</p>
-                              <p>• Facebook: {pkg.maxFacebookPages} pages</p>
-                              <p>• Telegram: {pkg.maxTelegramAccounts} accounts</p>
-                              <p>• Instagram: {pkg.maxInstagramAccounts} accounts</p>
-                              <p className="mt-2">Duration: {pkg.durationDays} days from creation</p>
-                            </>
-                          )
-                        })()}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setIsCreateOpen(false)}>
-                  Cancel
-                </Button>
-                <Button onClick={handleCreate} disabled={isSubmitting}>
-                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Create User
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
         </div>
 
         <Card>
