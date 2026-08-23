@@ -49,11 +49,13 @@ import {
   lineAccountApi,
   facebookPageApi,
   whatsappAccountApi,
+  wahaApi,
   telegramAccountApi,
   type KnowledgeItem,
   type LineAccount,
   type FacebookPage,
   type WhatsAppAccount,
+  type WAHAAccount,
   type TelegramAccount,
 } from "@/lib/api"
 
@@ -70,6 +72,7 @@ export default function KnowledgePage() {
   const [lineAccounts, setLineAccounts] = React.useState<LineAccount[]>([])
   const [facebookPages, setFacebookPages] = React.useState<FacebookPage[]>([])
   const [whatsappAccounts, setWhatsappAccounts] = React.useState<WhatsAppAccount[]>([])
+  const [wahaAccounts, setWahaAccounts] = React.useState<WAHAAccount[]>([])
   const [telegramAccounts, setTelegramAccounts] = React.useState<TelegramAccount[]>([])
 
   // Form state
@@ -93,15 +96,17 @@ export default function KnowledgePage() {
   }, [])
 
   const fetchChannels = React.useCallback(async () => {
-    const [lineRes, fbRes, waRes, tgRes] = await Promise.all([
+    const [lineRes, fbRes, waRes, wahaRes, tgRes] = await Promise.all([
       lineAccountApi.list(),
       facebookPageApi.list(),
       whatsappAccountApi.list(),
+      wahaApi.list(),
       telegramAccountApi.list(),
     ])
     if (lineRes.data) setLineAccounts(lineRes.data)
     if (fbRes.data) setFacebookPages(fbRes.data)
     if (waRes.data) setWhatsappAccounts(waRes.data)
+    if (wahaRes.data) setWahaAccounts(wahaRes.data)
     if (tgRes.data) setTelegramAccounts(tgRes.data)
   }, [])
 
@@ -323,7 +328,7 @@ export default function KnowledgePage() {
                         )}
                         {item.channelType === "whatsapp" && (
                           <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-700 border-emerald-200">
-                            WhatsApp: {whatsappAccounts.find(a => a.id === item.channelId)?.name || item.channelId}
+                            WhatsApp: {whatsappAccounts.find(a => a.id === item.channelId)?.name || wahaAccounts.find(a => a.id === item.channelId)?.name || item.channelId}
                           </Badge>
                         )}
                         {item.channelType === "telegram" && (
@@ -447,6 +452,11 @@ export default function KnowledgePage() {
                   {whatsappAccounts.map((acc) => (
                     <SelectItem key={`whatsapp:${acc.id}`} value={`whatsapp:${acc.id}`}>
                       🟩 WhatsApp: {acc.name}
+                    </SelectItem>
+                  ))}
+                  {wahaAccounts.map((acc) => (
+                    <SelectItem key={`whatsapp:${acc.id}`} value={`whatsapp:${acc.id}`}>
+                      🟩 WhatsApp (QR): {acc.name}
                     </SelectItem>
                   ))}
                   {telegramAccounts.map((acc) => (

@@ -30,12 +30,14 @@ import {
   lineAccountApi,
   facebookPageApi,
   whatsappAccountApi,
+  wahaApi,
   telegramAccountApi,
   knowledgeApi,
   type AISettingsItem,
   type LineAccount,
   type FacebookPage,
   type WhatsAppAccount,
+  type WAHAAccount,
   type TelegramAccount,
   type KnowledgeItem,
 } from "@/lib/api"
@@ -63,10 +65,11 @@ export default function AIAutoReplyPage() {
 
   const fetchData = React.useCallback(async () => {
     setIsLoading(true)
-    const [lineRes, fbRes, waRes, tgRes, aiRes, knowledgeRes] = await Promise.all([
+    const [lineRes, fbRes, waRes, wahaRes, tgRes, aiRes, knowledgeRes] = await Promise.all([
       lineAccountApi.list(),
       facebookPageApi.list(),
       whatsappAccountApi.list(),
+      wahaApi.list(),
       telegramAccountApi.list(),
       aiSettingsApi.list(),
       knowledgeApi.list(),
@@ -75,6 +78,7 @@ export default function AIAutoReplyPage() {
     const lineAccounts: LineAccount[] = lineRes.data || []
     const facebookPages: FacebookPage[] = fbRes.data || []
     const whatsappAccounts: WhatsAppAccount[] = waRes.data || []
+    const wahaAccounts: WAHAAccount[] = wahaRes.data || []
     const telegramAccounts: TelegramAccount[] = tgRes.data || []
     const aiSettings: AISettingsItem[] = aiRes.data || []
     const knowledgeItems: KnowledgeItem[] = knowledgeRes.data || []
@@ -122,6 +126,26 @@ export default function AIAutoReplyPage() {
     }
 
     for (const acc of whatsappAccounts) {
+      const setting = aiSettings.find(
+        (s) => s.channelType === "whatsapp" && s.channelId === acc.id
+      )
+      const kCount = knowledgeItems.filter(
+        (k) => k.isActive && (k.channelId === "" || (k.channelType === "whatsapp" && k.channelId === acc.id))
+      ).length
+      channelConfigs.push({
+        channelType: "whatsapp",
+        channelId: acc.id,
+        channelName: acc.name,
+        platform: "WhatsApp",
+        enabled: setting?.enabled || false,
+        systemPrompt: setting?.systemPrompt || "",
+        model: setting?.model || "gpt-4o-mini",
+        isSaving: false,
+        knowledgeCount: kCount,
+      })
+    }
+
+    for (const acc of wahaAccounts) {
       const setting = aiSettings.find(
         (s) => s.channelType === "whatsapp" && s.channelId === acc.id
       )

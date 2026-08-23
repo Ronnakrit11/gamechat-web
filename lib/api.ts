@@ -964,6 +964,8 @@ export interface FollowUpFlow {
   lineAccountName?: string
   whatsappAccountId?: string
   whatsappAccountName?: string
+  wahaAccountId?: string
+  wahaAccountName?: string
   telegramAccountId?: string
   telegramAccountName?: string
   name: string
@@ -993,6 +995,7 @@ export const followUpFlowApi = {
     channelType?: FollowUpChannelType
     lineAccountId?: string
     whatsappAccountId?: string
+    wahaAccountId?: string
     telegramAccountId?: string
     name: string
     messageText: string
@@ -1041,6 +1044,8 @@ export interface GreetingMessage {
   facebookPageName?: string
   whatsappAccountId?: string
   whatsappAccountName?: string
+  wahaAccountId?: string
+  wahaAccountName?: string
   telegramAccountId?: string
   telegramAccountName?: string
   messageText: string
@@ -1060,6 +1065,7 @@ export const greetingMessageApi = {
     lineAccountId?: string
     facebookPageId?: string
     whatsappAccountId?: string
+    wahaAccountId?: string
     telegramAccountId?: string
     messageText: string
     imageUrl?: string
@@ -1087,6 +1093,7 @@ export const greetingMessageApi = {
       lineAccountId?: string
       facebookPageId?: string
       whatsappAccountId?: string
+      wahaAccountId?: string
       telegramAccountId?: string
     }
   ) =>

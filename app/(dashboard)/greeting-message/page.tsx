@@ -39,12 +39,14 @@ import {
   lineAccountApi,
   facebookPageApi,
   whatsappAccountApi,
+  wahaApi,
   telegramAccountApi,
   type GreetingMessage,
   type GreetingChannelType,
   type LineAccount,
   type FacebookPage,
   type WhatsAppAccount,
+  type WAHAAccount,
   type TelegramAccount,
 } from "@/lib/api"
 
@@ -67,6 +69,7 @@ export default function GreetingMessagePage() {
   const [lineAccounts, setLineAccounts] = React.useState<LineAccount[]>([])
   const [facebookPages, setFacebookPages] = React.useState<FacebookPage[]>([])
   const [whatsappAccounts, setWhatsappAccounts] = React.useState<WhatsAppAccount[]>([])
+  const [wahaAccounts, setWahaAccounts] = React.useState<WAHAAccount[]>([])
   const [telegramAccounts, setTelegramAccounts] = React.useState<TelegramAccount[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
@@ -77,6 +80,7 @@ export default function GreetingMessagePage() {
   const [formLineAccountId, setFormLineAccountId] = React.useState("")
   const [formFacebookPageId, setFormFacebookPageId] = React.useState("")
   const [formWhatsappAccountId, setFormWhatsappAccountId] = React.useState("")
+  const [formWahaAccountId, setFormWahaAccountId] = React.useState("")
   const [formTelegramAccountId, setFormTelegramAccountId] = React.useState("")
   const [formMessageText, setFormMessageText] = React.useState("")
   const [formImageUrl, setFormImageUrl] = React.useState("")
@@ -91,22 +95,25 @@ export default function GreetingMessagePage() {
   const [cloneTargetLineAccountId, setCloneTargetLineAccountId] = React.useState("")
   const [cloneTargetFacebookPageId, setCloneTargetFacebookPageId] = React.useState("")
   const [cloneTargetWhatsappAccountId, setCloneTargetWhatsappAccountId] = React.useState("")
+  const [cloneTargetWahaAccountId, setCloneTargetWahaAccountId] = React.useState("")
   const [cloneTargetTelegramAccountId, setCloneTargetTelegramAccountId] = React.useState("")
 
   const fetchData = React.useCallback(async () => {
     setIsLoading(true)
     try {
-      const [greetingsRes, accountsRes, pagesRes, whatsappRes, telegramRes] = await Promise.all([
+      const [greetingsRes, accountsRes, pagesRes, whatsappRes, wahaRes, telegramRes] = await Promise.all([
         greetingMessageApi.list(),
         lineAccountApi.list(),
         facebookPageApi.list(),
         whatsappAccountApi.list(),
+        wahaApi.list(),
         telegramAccountApi.list(),
       ])
       if (greetingsRes.data) setGreetings(greetingsRes.data)
       if (accountsRes.data) setLineAccounts(accountsRes.data)
       if (pagesRes.data) setFacebookPages(pagesRes.data)
       if (whatsappRes.data) setWhatsappAccounts(whatsappRes.data)
+      if (wahaRes.data) setWahaAccounts(wahaRes.data)
       if (telegramRes.data) setTelegramAccounts(telegramRes.data)
     } catch (error) {
       console.error("Failed to fetch data:", error)
@@ -124,6 +131,7 @@ export default function GreetingMessagePage() {
     setFormLineAccountId("")
     setFormFacebookPageId("")
     setFormWhatsappAccountId("")
+    setFormWahaAccountId("")
     setFormTelegramAccountId("")
     setFormMessageText("")
     setFormImageUrl("")
@@ -144,6 +152,7 @@ export default function GreetingMessagePage() {
     setFormLineAccountId(g.lineAccountId || "")
     setFormFacebookPageId(g.facebookPageId || "")
     setFormWhatsappAccountId(g.whatsappAccountId || "")
+    setFormWahaAccountId(g.wahaAccountId || "")
     setFormTelegramAccountId(g.telegramAccountId || "")
     setFormMessageText(g.messageText)
     setFormImageUrl(g.imageUrl || "")
@@ -176,6 +185,7 @@ export default function GreetingMessagePage() {
     setFormLineAccountId("")
     setFormFacebookPageId("")
     setFormWhatsappAccountId("")
+    setFormWahaAccountId("")
     setFormTelegramAccountId("")
   }
 
@@ -184,11 +194,23 @@ export default function GreetingMessagePage() {
       case "facebook":
         return formFacebookPageId
       case "whatsapp":
-        return formWhatsappAccountId
+        return formWhatsappAccountId || formWahaAccountId
       case "telegram":
         return formTelegramAccountId
       default:
         return formLineAccountId
+    }
+  }
+
+  // The WhatsApp selector combines official (Business API) and WAHA (QR-scan) accounts
+  // into one dropdown; selecting an id resolves which underlying account type it belongs to.
+  const handleWhatsappAccountChange = (id: string) => {
+    if (whatsappAccounts.some((a) => a.id === id)) {
+      setFormWhatsappAccountId(id)
+      setFormWahaAccountId("")
+    } else {
+      setFormWahaAccountId(id)
+      setFormWhatsappAccountId("")
     }
   }
 
@@ -204,6 +226,7 @@ export default function GreetingMessagePage() {
       lineAccountId: formChannelType === "line" ? formLineAccountId : "",
       facebookPageId: formChannelType === "facebook" ? formFacebookPageId : "",
       whatsappAccountId: formChannelType === "whatsapp" ? formWhatsappAccountId : "",
+      wahaAccountId: formChannelType === "whatsapp" ? formWahaAccountId : "",
       telegramAccountId: formChannelType === "telegram" ? formTelegramAccountId : "",
       messageText: formMessageText,
       imageUrl: formImageUrl,
@@ -257,7 +280,7 @@ export default function GreetingMessagePage() {
       case "facebook":
         return g.facebookPageName || "Facebook Page"
       case "whatsapp":
-        return g.whatsappAccountName || "WhatsApp"
+        return g.whatsappAccountName || g.wahaAccountName || "WhatsApp"
       case "telegram":
         return g.telegramAccountName || "Telegram"
       default:
@@ -270,7 +293,7 @@ export default function GreetingMessagePage() {
       case "facebook":
         return `Facebook Page: ${g.facebookPageName || g.facebookPageId}`
       case "whatsapp":
-        return `WhatsApp: ${g.whatsappAccountName || g.whatsappAccountId}`
+        return `WhatsApp: ${g.whatsappAccountName || g.whatsappAccountId || g.wahaAccountName || g.wahaAccountId}`
       case "telegram":
         return `Telegram: ${g.telegramAccountName || g.telegramAccountId}`
       default:
@@ -347,6 +370,7 @@ export default function GreetingMessagePage() {
                           setCloneTargetLineAccountId("")
                           setCloneTargetFacebookPageId("")
                           setCloneTargetWhatsappAccountId("")
+                          setCloneTargetWahaAccountId("")
                           setCloneTargetTelegramAccountId("")
                           setIsCloneDialogOpen(true)
                         }}
@@ -460,7 +484,7 @@ export default function GreetingMessagePage() {
               {formChannelType === "whatsapp" && (
                 <div className="space-y-2">
                   <Label>WhatsApp Account</Label>
-                  <Select value={formWhatsappAccountId} onValueChange={setFormWhatsappAccountId}>
+                  <Select value={formWhatsappAccountId || formWahaAccountId} onValueChange={handleWhatsappAccountChange}>
                     <SelectTrigger>
                       <SelectValue placeholder="เลือก WhatsApp Account" />
                     </SelectTrigger>
@@ -470,8 +494,16 @@ export default function GreetingMessagePage() {
                           {acc.name}
                         </SelectItem>
                       ))}
+                      {wahaAccounts.map((acc) => (
+                        <SelectItem key={acc.id} value={acc.id}>
+                          {acc.name} (QR)
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
+                  {whatsappAccounts.length === 0 && wahaAccounts.length === 0 && (
+                    <p className="text-xs text-muted-foreground">ยังไม่มี WhatsApp Account ที่เชื่อมต่อ — ไปที่หน้า Channels &gt; WhatsApp เพื่อเชื่อมต่อก่อน</p>
+                  )}
                 </div>
               )}
 
@@ -578,6 +610,7 @@ export default function GreetingMessagePage() {
                     setCloneTargetLineAccountId("")
                     setCloneTargetFacebookPageId("")
                     setCloneTargetWhatsappAccountId("")
+                    setCloneTargetWahaAccountId("")
                     setCloneTargetTelegramAccountId("")
                   }}
                 >
@@ -619,11 +652,25 @@ export default function GreetingMessagePage() {
               {cloneChannelType === "whatsapp" && (
                 <div className="space-y-2">
                   <Label>WhatsApp Account ปลายทาง</Label>
-                  <Select value={cloneTargetWhatsappAccountId} onValueChange={setCloneTargetWhatsappAccountId}>
+                  <Select
+                    value={cloneTargetWhatsappAccountId || cloneTargetWahaAccountId}
+                    onValueChange={(id) => {
+                      if (whatsappAccounts.some((a) => a.id === id)) {
+                        setCloneTargetWhatsappAccountId(id)
+                        setCloneTargetWahaAccountId("")
+                      } else {
+                        setCloneTargetWahaAccountId(id)
+                        setCloneTargetWhatsappAccountId("")
+                      }
+                    }}
+                  >
                     <SelectTrigger><SelectValue placeholder="เลือก WhatsApp Account..." /></SelectTrigger>
                     <SelectContent>
                       {whatsappAccounts.map((acc) => (
                         <SelectItem key={acc.id} value={acc.id}>{acc.name || acc.id}</SelectItem>
+                      ))}
+                      {wahaAccounts.map((acc) => (
+                        <SelectItem key={acc.id} value={acc.id}>{acc.name || acc.id} (QR)</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -651,7 +698,7 @@ export default function GreetingMessagePage() {
                 const targetId = {
                   line: cloneTargetLineAccountId,
                   facebook: cloneTargetFacebookPageId,
-                  whatsapp: cloneTargetWhatsappAccountId,
+                  whatsapp: cloneTargetWhatsappAccountId || cloneTargetWahaAccountId,
                   telegram: cloneTargetTelegramAccountId,
                 }[cloneChannelType]
                 if (!targetId) {
@@ -663,6 +710,7 @@ export default function GreetingMessagePage() {
                   cloneData.facebookPageId = cloneTargetFacebookPageId
                 } else if (cloneChannelType === "whatsapp") {
                   cloneData.whatsappAccountId = cloneTargetWhatsappAccountId
+                  cloneData.wahaAccountId = cloneTargetWahaAccountId
                 } else if (cloneChannelType === "telegram") {
                   cloneData.telegramAccountId = cloneTargetTelegramAccountId
                 } else {

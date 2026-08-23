@@ -38,11 +38,13 @@ import {
   followUpFlowApi,
   lineAccountApi,
   whatsappAccountApi,
+  wahaApi,
   telegramAccountApi,
   type FollowUpFlow,
   type FollowUpChannelType,
   type LineAccount,
   type WhatsAppAccount,
+  type WAHAAccount,
   type TelegramAccount,
 } from "@/lib/api"
 
@@ -62,6 +64,7 @@ export default function FlowManagementPage() {
   const [flows, setFlows] = React.useState<FollowUpFlow[]>([])
   const [lineAccounts, setLineAccounts] = React.useState<LineAccount[]>([])
   const [whatsappAccounts, setWhatsappAccounts] = React.useState<WhatsAppAccount[]>([])
+  const [wahaAccounts, setWahaAccounts] = React.useState<WAHAAccount[]>([])
   const [telegramAccounts, setTelegramAccounts] = React.useState<TelegramAccount[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
@@ -72,6 +75,7 @@ export default function FlowManagementPage() {
   const [formChannelType, setFormChannelType] = React.useState<FollowUpChannelType>("line")
   const [formLineAccountId, setFormLineAccountId] = React.useState("")
   const [formWhatsappAccountId, setFormWhatsappAccountId] = React.useState("")
+  const [formWahaAccountId, setFormWahaAccountId] = React.useState("")
   const [formTelegramAccountId, setFormTelegramAccountId] = React.useState("")
   const [formMessageText, setFormMessageText] = React.useState("")
   const [formImageUrl, setFormImageUrl] = React.useState("")
@@ -83,15 +87,17 @@ export default function FlowManagementPage() {
   const fetchData = React.useCallback(async () => {
     setIsLoading(true)
     try {
-      const [flowsRes, accountsRes, whatsappRes, telegramRes] = await Promise.all([
+      const [flowsRes, accountsRes, whatsappRes, wahaRes, telegramRes] = await Promise.all([
         followUpFlowApi.list(),
         lineAccountApi.list(),
         whatsappAccountApi.list(),
+        wahaApi.list(),
         telegramAccountApi.list(),
       ])
       if (flowsRes.data) setFlows(flowsRes.data)
       if (accountsRes.data) setLineAccounts(accountsRes.data)
       if (whatsappRes.data) setWhatsappAccounts(whatsappRes.data)
+      if (wahaRes.data) setWahaAccounts(wahaRes.data)
       if (telegramRes.data) setTelegramAccounts(telegramRes.data)
     } catch (error) {
       console.error("Failed to fetch data:", error)
@@ -109,6 +115,7 @@ export default function FlowManagementPage() {
     setFormChannelType("line")
     setFormLineAccountId("")
     setFormWhatsappAccountId("")
+    setFormWahaAccountId("")
     setFormTelegramAccountId("")
     setFormMessageText("")
     setFormImageUrl("")
@@ -130,6 +137,7 @@ export default function FlowManagementPage() {
     setFormChannelType((flow.channelType || "line") as FollowUpChannelType)
     setFormLineAccountId(flow.lineAccountId || "")
     setFormWhatsappAccountId(flow.whatsappAccountId || "")
+    setFormWahaAccountId(flow.wahaAccountId || "")
     setFormTelegramAccountId(flow.telegramAccountId || "")
     setFormMessageText(flow.messageText)
     setFormImageUrl(flow.imageUrl || "")
@@ -143,11 +151,23 @@ export default function FlowManagementPage() {
   const getFormAccountId = () => {
     switch (formChannelType) {
       case "whatsapp":
-        return formWhatsappAccountId
+        return formWhatsappAccountId || formWahaAccountId
       case "telegram":
         return formTelegramAccountId
       default:
         return formLineAccountId
+    }
+  }
+
+  // The WhatsApp selector combines official (Business API) and WAHA (QR-scan) accounts
+  // into one dropdown; selecting an id resolves which underlying account type it belongs to.
+  const handleWhatsappAccountChange = (id: string) => {
+    if (whatsappAccounts.some((a) => a.id === id)) {
+      setFormWhatsappAccountId(id)
+      setFormWahaAccountId("")
+    } else {
+      setFormWahaAccountId(id)
+      setFormWhatsappAccountId("")
     }
   }
 
@@ -163,6 +183,7 @@ export default function FlowManagementPage() {
       channelType: formChannelType,
       lineAccountId: formChannelType === "line" ? formLineAccountId : "",
       whatsappAccountId: formChannelType === "whatsapp" ? formWhatsappAccountId : "",
+      wahaAccountId: formChannelType === "whatsapp" ? formWahaAccountId : "",
       telegramAccountId: formChannelType === "telegram" ? formTelegramAccountId : "",
       messageText: formMessageText,
       imageUrl: formImageUrl,
@@ -228,7 +249,7 @@ export default function FlowManagementPage() {
   const getAccountLabel = (flow: FollowUpFlow) => {
     switch (flow.channelType) {
       case "whatsapp":
-        return flow.whatsappAccountName ? `WhatsApp: ${flow.whatsappAccountName}` : undefined
+        return (flow.whatsappAccountName || flow.wahaAccountName) ? `WhatsApp: ${flow.whatsappAccountName || flow.wahaAccountName}` : undefined
       case "telegram":
         return flow.telegramAccountName ? `Telegram: ${flow.telegramAccountName}` : undefined
       default:
@@ -283,6 +304,7 @@ export default function FlowManagementPage() {
                       setFormChannelType(v as FollowUpChannelType)
                       setFormLineAccountId("")
                       setFormWhatsappAccountId("")
+                      setFormWahaAccountId("")
                       setFormTelegramAccountId("")
                     }}
                   >
@@ -316,7 +338,7 @@ export default function FlowManagementPage() {
                 {formChannelType === "whatsapp" && (
                   <div className="space-y-2">
                     <Label>WhatsApp Account</Label>
-                    <Select value={formWhatsappAccountId} onValueChange={setFormWhatsappAccountId}>
+                    <Select value={formWhatsappAccountId || formWahaAccountId} onValueChange={handleWhatsappAccountChange}>
                       <SelectTrigger>
                         <SelectValue placeholder="เลือก WhatsApp Account" />
                       </SelectTrigger>
@@ -324,8 +346,14 @@ export default function FlowManagementPage() {
                         {whatsappAccounts.map((acc) => (
                           <SelectItem key={acc.id} value={acc.id}>{acc.name}</SelectItem>
                         ))}
+                        {wahaAccounts.map((acc) => (
+                          <SelectItem key={acc.id} value={acc.id}>{acc.name} (QR)</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
+                    {whatsappAccounts.length === 0 && wahaAccounts.length === 0 && (
+                      <p className="text-xs text-muted-foreground">ยังไม่มี WhatsApp Account ที่เชื่อมต่อ — ไปที่หน้า Channels &gt; WhatsApp เพื่อเชื่อมต่อก่อน</p>
+                    )}
                   </div>
                 )}
 
