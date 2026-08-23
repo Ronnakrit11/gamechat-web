@@ -365,12 +365,17 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
     (url: string) => user.platform_modules.length === 0 || user.platform_modules.includes(url),
     [user.platform_modules]
   )
-  // Package expiry assigned to this owner by a platform owner (see /platform-accounts).
+  // Package expiry to show in the sidebar profile: platform-assigned package for
+  // owners (see /platform-accounts), falling back to the account's own package
+  // expiry (e.g. sub-admins assigned a package by their owner).
   const packageExpiresAtLabel = React.useMemo(() => {
-    if (!isOwner || !user.platform_package_expires_at) return null
-    const date = new Date(user.platform_package_expires_at * 1000)
+    const timestamp = isOwner
+      ? user.platform_package_expires_at
+      : user.package_expires_at
+    if (!timestamp) return null
+    const date = new Date(timestamp * 1000)
     return date.toLocaleDateString("th-TH", { year: "numeric", month: "2-digit", day: "2-digit" })
-  }, [isOwner, user.platform_package_expires_at])
+  }, [isOwner, user.platform_package_expires_at, user.package_expires_at])
 
   React.useEffect(() => {
     const userData = getUserFromToken()
@@ -458,6 +463,12 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
       <SidebarContent>
         <ClinicSelector />
         <SpaBranchSelector />
+        {packageExpiresAtLabel && (
+          <div className="mx-2 mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Clock className="h-3.5 w-3.5" />
+            <span>หมดอายุ {packageExpiresAtLabel}</span>
+          </div>
+        )}
         {navSections.map((section) => {
           // Check if this toggleable section is disabled by the owner
           const isToggleable = TOGGLEABLE_SECTIONS.some(s => s.key === section.label)
@@ -591,8 +602,8 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
         )}
       </SidebarContent>
 
-      <SidebarFooter>
-        <NavUser user={user} expiresAt={packageExpiresAtLabel} />
+      <SidebarFooter className="pb-4">
+        <NavUser user={user} />
       </SidebarFooter>
     </Sidebar>
   )
