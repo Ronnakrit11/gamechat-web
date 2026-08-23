@@ -954,11 +954,18 @@ export const aiSettingsApi = {
 }
 
 // Follow-up Flow API
+export type FollowUpChannelType = "line" | "whatsapp" | "telegram"
+
 export interface FollowUpFlow {
   id: string
   tenantId: string
-  lineAccountId: string
+  channelType: FollowUpChannelType
+  lineAccountId?: string
   lineAccountName?: string
+  whatsappAccountId?: string
+  whatsappAccountName?: string
+  telegramAccountId?: string
+  telegramAccountName?: string
   name: string
   messageText: string
   imageUrl?: string
@@ -983,7 +990,10 @@ export const followUpFlowApi = {
   list: () => request<FollowUpFlow[]>("/api/follow-up-flows"),
 
   create: (data: {
-    lineAccountId: string
+    channelType?: FollowUpChannelType
+    lineAccountId?: string
+    whatsappAccountId?: string
+    telegramAccountId?: string
     name: string
     messageText: string
     imageUrl?: string
@@ -1019,14 +1029,20 @@ export const paymentStatusApi = {
 }
 
 // Greeting Message API
+export type GreetingChannelType = "line" | "facebook" | "whatsapp" | "telegram"
+
 export interface GreetingMessage {
   id: string
   tenantId: string
-  channelType: "line" | "facebook"
+  channelType: GreetingChannelType
   lineAccountId: string
   lineAccountName?: string
   facebookPageId?: string
   facebookPageName?: string
+  whatsappAccountId?: string
+  whatsappAccountName?: string
+  telegramAccountId?: string
+  telegramAccountName?: string
   messageText: string
   imageUrl?: string
   quickReplies: string[]
@@ -1040,9 +1056,11 @@ export const greetingMessageApi = {
   list: () => request<GreetingMessage[]>("/api/greeting-messages"),
 
   create: (data: {
-    channelType?: "line" | "facebook"
+    channelType?: GreetingChannelType
     lineAccountId?: string
     facebookPageId?: string
+    whatsappAccountId?: string
+    telegramAccountId?: string
     messageText: string
     imageUrl?: string
     quickReplies?: string[]
@@ -1062,7 +1080,16 @@ export const greetingMessageApi = {
   delete: (id: string) =>
     request<void>(`/api/greeting-messages/${id}`, { method: "DELETE" }),
 
-  clone: (id: string, data?: { channelType?: string; lineAccountId?: string; facebookPageId?: string }) =>
+  clone: (
+    id: string,
+    data?: {
+      channelType?: string
+      lineAccountId?: string
+      facebookPageId?: string
+      whatsappAccountId?: string
+      telegramAccountId?: string
+    }
+  ) =>
     request<GreetingMessage>(`/api/greeting-messages/${id}/clone`, {
       method: "POST",
       body: data || {},

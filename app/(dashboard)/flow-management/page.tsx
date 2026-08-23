@@ -34,18 +34,45 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
 import { Plus, Pencil, Trash2, Clock, MessageSquare, GitBranch } from "lucide-react"
-import { followUpFlowApi, lineAccountApi, type FollowUpFlow, type LineAccount } from "@/lib/api"
+import {
+  followUpFlowApi,
+  lineAccountApi,
+  whatsappAccountApi,
+  telegramAccountApi,
+  type FollowUpFlow,
+  type FollowUpChannelType,
+  type LineAccount,
+  type WhatsAppAccount,
+  type TelegramAccount,
+} from "@/lib/api"
+
+const CHANNEL_LABELS: Record<FollowUpChannelType, string> = {
+  line: "LINE",
+  whatsapp: "WhatsApp",
+  telegram: "Telegram",
+}
+
+const CHANNEL_BADGE_CLASSES: Record<FollowUpChannelType, string> = {
+  line: "bg-green-500/10 text-green-700 border-green-200",
+  whatsapp: "bg-emerald-500/10 text-emerald-700 border-emerald-200",
+  telegram: "bg-sky-500/10 text-sky-700 border-sky-200",
+}
 
 export default function FlowManagementPage() {
   const [flows, setFlows] = React.useState<FollowUpFlow[]>([])
   const [lineAccounts, setLineAccounts] = React.useState<LineAccount[]>([])
+  const [whatsappAccounts, setWhatsappAccounts] = React.useState<WhatsAppAccount[]>([])
+  const [telegramAccounts, setTelegramAccounts] = React.useState<TelegramAccount[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [editingFlow, setEditingFlow] = React.useState<FollowUpFlow | null>(null)
 
   // Form state
   const [formName, setFormName] = React.useState("")
+  const [formChannelType, setFormChannelType] = React.useState<FollowUpChannelType>("line")
   const [formLineAccountId, setFormLineAccountId] = React.useState("")
+  const [formWhatsappAccountId, setFormWhatsappAccountId] = React.useState("")
+  const [formTelegramAccountId, setFormTelegramAccountId] = React.useState("")
   const [formMessageText, setFormMessageText] = React.useState("")
   const [formImageUrl, setFormImageUrl] = React.useState("")
   const [formMaxPushes, setFormMaxPushes] = React.useState(3)
@@ -56,12 +83,16 @@ export default function FlowManagementPage() {
   const fetchData = React.useCallback(async () => {
     setIsLoading(true)
     try {
-      const [flowsRes, accountsRes] = await Promise.all([
+      const [flowsRes, accountsRes, whatsappRes, telegramRes] = await Promise.all([
         followUpFlowApi.list(),
         lineAccountApi.list(),
+        whatsappAccountApi.list(),
+        telegramAccountApi.list(),
       ])
       if (flowsRes.data) setFlows(flowsRes.data)
       if (accountsRes.data) setLineAccounts(accountsRes.data)
+      if (whatsappRes.data) setWhatsappAccounts(whatsappRes.data)
+      if (telegramRes.data) setTelegramAccounts(telegramRes.data)
     } catch (error) {
       console.error("Failed to fetch data:", error)
     } finally {
@@ -75,7 +106,10 @@ export default function FlowManagementPage() {
 
   const resetForm = () => {
     setFormName("")
+    setFormChannelType("line")
     setFormLineAccountId("")
+    setFormWhatsappAccountId("")
+    setFormTelegramAccountId("")
     setFormMessageText("")
     setFormImageUrl("")
     setFormMaxPushes(3)
@@ -93,7 +127,10 @@ export default function FlowManagementPage() {
   const openEditDialog = (flow: FollowUpFlow) => {
     setEditingFlow(flow)
     setFormName(flow.name)
-    setFormLineAccountId(flow.lineAccountId)
+    setFormChannelType((flow.channelType || "line") as FollowUpChannelType)
+    setFormLineAccountId(flow.lineAccountId || "")
+    setFormWhatsappAccountId(flow.whatsappAccountId || "")
+    setFormTelegramAccountId(flow.telegramAccountId || "")
     setFormMessageText(flow.messageText)
     setFormImageUrl(flow.imageUrl || "")
     setFormMaxPushes(flow.maxPushes)
@@ -103,15 +140,30 @@ export default function FlowManagementPage() {
     setIsDialogOpen(true)
   }
 
+  const getFormAccountId = () => {
+    switch (formChannelType) {
+      case "whatsapp":
+        return formWhatsappAccountId
+      case "telegram":
+        return formTelegramAccountId
+      default:
+        return formLineAccountId
+    }
+  }
+
   const handleSave = async () => {
-    if (!formName || !formLineAccountId || !formMessageText) {
+    const accountId = getFormAccountId()
+    if (!formName || !accountId || !formMessageText) {
       toast.error("กรุณากรอกข้อมูลให้ครบ")
       return
     }
 
     const data = {
       name: formName,
-      lineAccountId: formLineAccountId,
+      channelType: formChannelType,
+      lineAccountId: formChannelType === "line" ? formLineAccountId : "",
+      whatsappAccountId: formChannelType === "whatsapp" ? formWhatsappAccountId : "",
+      telegramAccountId: formChannelType === "telegram" ? formTelegramAccountId : "",
       messageText: formMessageText,
       imageUrl: formImageUrl,
       maxPushes: formMaxPushes,
@@ -128,9 +180,7 @@ export default function FlowManagementPage() {
       }
       toast.success("แก้ไข Flow สำเร็จ")
     } else {
-      console.log("[CreateFlow] Sending data:", JSON.stringify(data))
       const res = await followUpFlowApi.create(data)
-      console.log("[CreateFlow] Response:", JSON.stringify(res))
       if (res.error) {
         toast.error("สร้าง Flow ไม่สำเร็จ: " + res.error)
         return
@@ -175,6 +225,17 @@ export default function FlowManagementPage() {
     return `${(minutes / 1440).toFixed(1)} วัน`
   }
 
+  const getAccountLabel = (flow: FollowUpFlow) => {
+    switch (flow.channelType) {
+      case "whatsapp":
+        return flow.whatsappAccountName ? `WhatsApp: ${flow.whatsappAccountName}` : undefined
+      case "telegram":
+        return flow.telegramAccountName ? `Telegram: ${flow.telegramAccountName}` : undefined
+      default:
+        return flow.lineAccountName ? `LINE OA: ${flow.lineAccountName}` : undefined
+    }
+  }
+
   const hours = Array.from({ length: 24 }, (_, i) => i)
 
   return (
@@ -195,7 +256,7 @@ export default function FlowManagementPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold">Follow-up Flow</h2>
-            <p className="text-sm text-muted-foreground">ตั้งค่า push message อัตโนมัติไปหาลูกค้าที่ยังไม่ซื้อ/จ่าย</p>
+            <p className="text-sm text-muted-foreground">ตั้งค่า push message อัตโนมัติไปหาลูกค้าที่ยังไม่ซื้อ/จ่าย ทาง LINE, WhatsApp หรือ Telegram</p>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -215,18 +276,74 @@ export default function FlowManagementPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>LINE OA</Label>
-                  <Select value={formLineAccountId} onValueChange={setFormLineAccountId}>
+                  <Label>ช่องทาง (Channel)</Label>
+                  <Select
+                    value={formChannelType}
+                    onValueChange={(v) => {
+                      setFormChannelType(v as FollowUpChannelType)
+                      setFormLineAccountId("")
+                      setFormWhatsappAccountId("")
+                      setFormTelegramAccountId("")
+                    }}
+                  >
                     <SelectTrigger>
-                      <SelectValue placeholder="เลือก LINE OA" />
+                      <SelectValue placeholder="เลือกช่องทาง" />
                     </SelectTrigger>
                     <SelectContent>
-                      {lineAccounts.map((acc) => (
-                        <SelectItem key={acc.id} value={acc.id}>{acc.name}</SelectItem>
-                      ))}
+                      <SelectItem value="line">LINE OA</SelectItem>
+                      <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                      <SelectItem value="telegram">Telegram</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
+
+                {formChannelType === "line" && (
+                  <div className="space-y-2">
+                    <Label>LINE OA</Label>
+                    <Select value={formLineAccountId} onValueChange={setFormLineAccountId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="เลือก LINE OA" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {lineAccounts.map((acc) => (
+                          <SelectItem key={acc.id} value={acc.id}>{acc.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                {formChannelType === "whatsapp" && (
+                  <div className="space-y-2">
+                    <Label>WhatsApp Account</Label>
+                    <Select value={formWhatsappAccountId} onValueChange={setFormWhatsappAccountId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="เลือก WhatsApp Account" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {whatsappAccounts.map((acc) => (
+                          <SelectItem key={acc.id} value={acc.id}>{acc.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                {formChannelType === "telegram" && (
+                  <div className="space-y-2">
+                    <Label>Telegram Account</Label>
+                    <Select value={formTelegramAccountId} onValueChange={setFormTelegramAccountId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="เลือก Telegram Account" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {telegramAccounts.map((acc) => (
+                          <SelectItem key={acc.id} value={acc.id}>{acc.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <Label>ข้อความที่จะ Push</Label>
@@ -241,6 +358,9 @@ export default function FlowManagementPage() {
                 <div className="space-y-2">
                   <Label>URL รูปภาพ (ถ้ามี)</Label>
                   <Input value={formImageUrl} onChange={(e) => setFormImageUrl(e.target.value)} placeholder="https://..." />
+                  {formChannelType === "telegram" && (
+                    <p className="text-xs text-muted-foreground">Telegram จะส่งเป็นลิงก์รูปภาพในข้อความแทนการแนบไฟล์</p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -307,48 +427,55 @@ export default function FlowManagementPage() {
           </Card>
         ) : (
           <div className="grid gap-4">
-            {flows.map((flow) => (
-              <Card key={flow.id}>
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <CardTitle className="text-base">{flow.name}</CardTitle>
-                      <Badge variant={flow.isActive ? "default" : "secondary"}>
-                        {flow.isActive ? "เปิด" : "ปิด"}
-                      </Badge>
+            {flows.map((flow) => {
+              const channelType = (flow.channelType || "line") as FollowUpChannelType
+              const accountLabel = getAccountLabel(flow)
+              return (
+                <Card key={flow.id}>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <CardTitle className="text-base">{flow.name}</CardTitle>
+                        <Badge variant="outline" className={`text-xs ${CHANNEL_BADGE_CLASSES[channelType]}`}>
+                          {CHANNEL_LABELS[channelType]}
+                        </Badge>
+                        <Badge variant={flow.isActive ? "default" : "secondary"}>
+                          {flow.isActive ? "เปิด" : "ปิด"}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Switch checked={flow.isActive} onCheckedChange={() => handleToggle(flow)} />
+                        <Button variant="ghost" size="icon" onClick={() => openEditDialog(flow)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => handleDelete(flow.id)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Switch checked={flow.isActive} onCheckedChange={() => handleToggle(flow)} />
-                      <Button variant="ghost" size="icon" onClick={() => openEditDialog(flow)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDelete(flow.id)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                    {accountLabel && (
+                      <CardDescription>{accountLabel}</CardDescription>
+                    )}
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex items-start gap-2">
+                        <MessageSquare className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
+                        <p className="text-muted-foreground whitespace-pre-wrap">{flow.messageText}</p>
+                      </div>
+                      <div className="flex items-center gap-4 text-muted-foreground">
+                        <span>Push สูงสุด {flow.maxPushes} ครั้ง</span>
+                        <span>ทุก {formatInterval(flow.intervalMinutes)}</span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {String(flow.allowedStartHour).padStart(2, "0")}:00 - {String(flow.allowedEndHour).padStart(2, "0")}:00
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  {flow.lineAccountName && (
-                    <CardDescription>LINE OA: {flow.lineAccountName}</CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-start gap-2">
-                      <MessageSquare className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
-                      <p className="text-muted-foreground whitespace-pre-wrap">{flow.messageText}</p>
-                    </div>
-                    <div className="flex items-center gap-4 text-muted-foreground">
-                      <span>Push สูงสุด {flow.maxPushes} ครั้ง</span>
-                      <span>ทุก {formatInterval(flow.intervalMinutes)}</span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {String(flow.allowedStartHour).padStart(2, "0")}:00 - {String(flow.allowedEndHour).padStart(2, "0")}:00
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                  </CardContent>
+                </Card>
+              )
+            })}
           </div>
         )}
       </div>

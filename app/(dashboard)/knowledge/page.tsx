@@ -43,7 +43,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { knowledgeApi, inboxApi, lineAccountApi, facebookPageApi, type KnowledgeItem, type LineAccount, type FacebookPage } from "@/lib/api"
+import {
+  knowledgeApi,
+  inboxApi,
+  lineAccountApi,
+  facebookPageApi,
+  whatsappAccountApi,
+  telegramAccountApi,
+  type KnowledgeItem,
+  type LineAccount,
+  type FacebookPage,
+  type WhatsAppAccount,
+  type TelegramAccount,
+} from "@/lib/api"
 
 export default function KnowledgePage() {
   const [items, setItems] = React.useState<KnowledgeItem[]>([])
@@ -57,6 +69,8 @@ export default function KnowledgePage() {
   // Channel accounts
   const [lineAccounts, setLineAccounts] = React.useState<LineAccount[]>([])
   const [facebookPages, setFacebookPages] = React.useState<FacebookPage[]>([])
+  const [whatsappAccounts, setWhatsappAccounts] = React.useState<WhatsAppAccount[]>([])
+  const [telegramAccounts, setTelegramAccounts] = React.useState<TelegramAccount[]>([])
 
   // Form state
   const [title, setTitle] = React.useState("")
@@ -79,12 +93,16 @@ export default function KnowledgePage() {
   }, [])
 
   const fetchChannels = React.useCallback(async () => {
-    const [lineRes, fbRes] = await Promise.all([
+    const [lineRes, fbRes, waRes, tgRes] = await Promise.all([
       lineAccountApi.list(),
       facebookPageApi.list(),
+      whatsappAccountApi.list(),
+      telegramAccountApi.list(),
     ])
     if (lineRes.data) setLineAccounts(lineRes.data)
     if (fbRes.data) setFacebookPages(fbRes.data)
+    if (waRes.data) setWhatsappAccounts(waRes.data)
+    if (tgRes.data) setTelegramAccounts(tgRes.data)
   }, [])
 
   React.useEffect(() => {
@@ -303,6 +321,16 @@ export default function KnowledgePage() {
                             FB: {facebookPages.find(p => p.id === item.channelId)?.name || item.channelId}
                           </Badge>
                         )}
+                        {item.channelType === "whatsapp" && (
+                          <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-700 border-emerald-200">
+                            WhatsApp: {whatsappAccounts.find(a => a.id === item.channelId)?.name || item.channelId}
+                          </Badge>
+                        )}
+                        {item.channelType === "telegram" && (
+                          <Badge variant="outline" className="text-xs bg-sky-500/10 text-sky-700 border-sky-200">
+                            Telegram: {telegramAccounts.find(a => a.id === item.channelId)?.name || item.channelId}
+                          </Badge>
+                        )}
                         {!item.channelType && (
                           <Badge variant="outline" className="text-xs">ทุกแอคเคาท์</Badge>
                         )}
@@ -405,7 +433,7 @@ export default function KnowledgePage() {
                   <SelectValue placeholder="เลือกแอคเคาท์" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">ทุกแอคเคาท์ (ใช้กับทุก LINE OA / Facebook Page)</SelectItem>
+                  <SelectItem value="all">ทุกแอคเคาท์ (ใช้กับทุกช่องทาง)</SelectItem>
                   {lineAccounts.map((acc) => (
                     <SelectItem key={`line:${acc.id}`} value={`line:${acc.id}`}>
                       🟢 LINE: {acc.name}
@@ -414,6 +442,16 @@ export default function KnowledgePage() {
                   {facebookPages.map((page) => (
                     <SelectItem key={`facebook:${page.id}`} value={`facebook:${page.id}`}>
                       🔵 Facebook: {page.name}
+                    </SelectItem>
+                  ))}
+                  {whatsappAccounts.map((acc) => (
+                    <SelectItem key={`whatsapp:${acc.id}`} value={`whatsapp:${acc.id}`}>
+                      🟩 WhatsApp: {acc.name}
+                    </SelectItem>
+                  ))}
+                  {telegramAccounts.map((acc) => (
+                    <SelectItem key={`telegram:${acc.id}`} value={`telegram:${acc.id}`}>
+                      🔷 Telegram: {acc.name}
                     </SelectItem>
                   ))}
                 </SelectContent>

@@ -29,10 +29,14 @@ import {
   aiSettingsApi,
   lineAccountApi,
   facebookPageApi,
+  whatsappAccountApi,
+  telegramAccountApi,
   knowledgeApi,
   type AISettingsItem,
   type LineAccount,
   type FacebookPage,
+  type WhatsAppAccount,
+  type TelegramAccount,
   type KnowledgeItem,
 } from "@/lib/api"
 
@@ -59,15 +63,19 @@ export default function AIAutoReplyPage() {
 
   const fetchData = React.useCallback(async () => {
     setIsLoading(true)
-    const [lineRes, fbRes, aiRes, knowledgeRes] = await Promise.all([
+    const [lineRes, fbRes, waRes, tgRes, aiRes, knowledgeRes] = await Promise.all([
       lineAccountApi.list(),
       facebookPageApi.list(),
+      whatsappAccountApi.list(),
+      telegramAccountApi.list(),
       aiSettingsApi.list(),
       knowledgeApi.list(),
     ])
 
     const lineAccounts: LineAccount[] = lineRes.data || []
     const facebookPages: FacebookPage[] = fbRes.data || []
+    const whatsappAccounts: WhatsAppAccount[] = waRes.data || []
+    const telegramAccounts: TelegramAccount[] = tgRes.data || []
     const aiSettings: AISettingsItem[] = aiRes.data || []
     const knowledgeItems: KnowledgeItem[] = knowledgeRes.data || []
 
@@ -105,6 +113,46 @@ export default function AIAutoReplyPage() {
         channelId: page.id,
         channelName: page.name,
         platform: "Facebook",
+        enabled: setting?.enabled || false,
+        systemPrompt: setting?.systemPrompt || "",
+        model: setting?.model || "gpt-4o-mini",
+        isSaving: false,
+        knowledgeCount: kCount,
+      })
+    }
+
+    for (const acc of whatsappAccounts) {
+      const setting = aiSettings.find(
+        (s) => s.channelType === "whatsapp" && s.channelId === acc.id
+      )
+      const kCount = knowledgeItems.filter(
+        (k) => k.isActive && (k.channelId === "" || (k.channelType === "whatsapp" && k.channelId === acc.id))
+      ).length
+      channelConfigs.push({
+        channelType: "whatsapp",
+        channelId: acc.id,
+        channelName: acc.name,
+        platform: "WhatsApp",
+        enabled: setting?.enabled || false,
+        systemPrompt: setting?.systemPrompt || "",
+        model: setting?.model || "gpt-4o-mini",
+        isSaving: false,
+        knowledgeCount: kCount,
+      })
+    }
+
+    for (const acc of telegramAccounts) {
+      const setting = aiSettings.find(
+        (s) => s.channelType === "telegram" && s.channelId === acc.id
+      )
+      const kCount = knowledgeItems.filter(
+        (k) => k.isActive && (k.channelId === "" || (k.channelType === "telegram" && k.channelId === acc.id))
+      ).length
+      channelConfigs.push({
+        channelType: "telegram",
+        channelId: acc.id,
+        channelName: acc.name,
+        platform: "Telegram",
         enabled: setting?.enabled || false,
         systemPrompt: setting?.systemPrompt || "",
         model: setting?.model || "gpt-4o-mini",
@@ -214,7 +262,7 @@ export default function AIAutoReplyPage() {
           <div className="text-center py-12 text-muted-foreground">
             <Bot className="h-12 w-12 mx-auto mb-4 opacity-50" />
             <p className="text-lg font-medium">ยังไม่มีช่องทางที่เชื่อมต่อ</p>
-            <p className="text-sm mt-1">เพิ่ม LINE OA หรือ Facebook Page ก่อนเพื่อตั้งค่า AI</p>
+            <p className="text-sm mt-1">เพิ่ม LINE OA, Facebook Page, WhatsApp หรือ Telegram ก่อนเพื่อตั้งค่า AI</p>
           </div>
         ) : (
           <>
@@ -230,7 +278,11 @@ export default function AIAutoReplyPage() {
                           className={
                             ch.platform === "LINE"
                               ? "bg-green-500/10 text-green-700 border-green-200"
-                              : "bg-blue-500/10 text-blue-700 border-blue-200"
+                              : ch.platform === "Facebook"
+                              ? "bg-blue-500/10 text-blue-700 border-blue-200"
+                              : ch.platform === "WhatsApp"
+                              ? "bg-emerald-500/10 text-emerald-700 border-emerald-200"
+                              : "bg-sky-500/10 text-sky-700 border-sky-200"
                           }
                         >
                           {ch.platform}
