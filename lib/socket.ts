@@ -18,7 +18,12 @@ class WebSocketClient {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(url?: string) {
-    this.url = url || process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:3002/ws"
+    // Deployments sometimes set NEXT_PUBLIC_WS_URL to the bare host
+    // (e.g. "wss://host") without the "/ws" path the backend actually
+    // listens on, which makes every connection fail with close code 1006
+    // and retry forever. Normalize so either form works.
+    const base = (url || process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:3002/ws").replace(/\/+$/, "")
+    this.url = base.endsWith("/ws") ? base : `${base}/ws`
 
     if (typeof window !== "undefined") {
       // Recover quickly when the tab regains focus or the network comes back,
