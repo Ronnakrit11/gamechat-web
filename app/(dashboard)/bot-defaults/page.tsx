@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { SlidersHorizontal, Loader2, Bot, MessageCircle, Sparkles } from "lucide-react"
+import { SlidersHorizontal, Loader2, Bot, MessageCircle, Sparkles, History } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
@@ -39,6 +39,7 @@ interface ChannelDefaultConfig {
   botEnabled: boolean
   aiEnabled: boolean
   isSaving: boolean
+  isApplying: boolean
 }
 
 const platformBadgeClass: Record<string, string> = {
@@ -85,6 +86,7 @@ export default function BotDefaultsPage() {
         botEnabled: d?.botEnabled || false,
         aiEnabled: d?.aiEnabled || false,
         isSaving: false,
+        isApplying: false,
       })
     }
 
@@ -98,6 +100,7 @@ export default function BotDefaultsPage() {
         botEnabled: d?.botEnabled || false,
         aiEnabled: d?.aiEnabled || false,
         isSaving: false,
+        isApplying: false,
       })
     }
 
@@ -111,6 +114,7 @@ export default function BotDefaultsPage() {
         botEnabled: d?.botEnabled || false,
         aiEnabled: d?.aiEnabled || false,
         isSaving: false,
+        isApplying: false,
       })
     }
 
@@ -124,6 +128,7 @@ export default function BotDefaultsPage() {
         botEnabled: d?.botEnabled || false,
         aiEnabled: d?.aiEnabled || false,
         isSaving: false,
+        isApplying: false,
       })
     }
 
@@ -137,6 +142,7 @@ export default function BotDefaultsPage() {
         botEnabled: d?.botEnabled || false,
         aiEnabled: d?.aiEnabled || false,
         isSaving: false,
+        isApplying: false,
       })
     }
 
@@ -172,6 +178,33 @@ export default function BotDefaultsPage() {
     }
 
     updateChannel(index, { isSaving: false })
+  }
+
+  const handleApplyToExisting = async (index: number) => {
+    const ch = channels[index]
+    updateChannel(index, { isApplying: true })
+
+    // Save first so "apply" always reflects the toggles currently shown on screen,
+    // not whatever was last saved.
+    const saveResponse = await botDefaultsApi.upsert(ch.channelType, ch.channelId, {
+      botEnabled: ch.botEnabled,
+      aiEnabled: ch.aiEnabled,
+    })
+    if (saveResponse.error) {
+      toast.error("บันทึกไม่สำเร็จ: " + saveResponse.error)
+      updateChannel(index, { isApplying: false })
+      return
+    }
+
+    const applyResponse = await botDefaultsApi.applyToExisting(ch.channelType, ch.channelId)
+    if (applyResponse.error) {
+      toast.error("ใช้ค่ากับแชทเดิมไม่สำเร็จ: " + applyResponse.error)
+    } else {
+      const count = applyResponse.data?.updatedCount ?? 0
+      toast.success(`ใช้ค่านี้กับแชทเดิม ${count} แชทของ ${ch.channelName} แล้ว`)
+    }
+
+    updateChannel(index, { isApplying: false })
   }
 
   return (
@@ -264,10 +297,28 @@ export default function BotDefaultsPage() {
                     />
                   </div>
 
-                  <Button onClick={() => handleSave(index)} disabled={ch.isSaving}>
-                    {ch.isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                    บันทึก
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button onClick={() => handleSave(index)} disabled={ch.isSaving || ch.isApplying}>
+                      {ch.isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                      บันทึก
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => handleApplyToExisting(index)}
+                      disabled={ch.isSaving || ch.isApplying}
+                    >
+                      {ch.isApplying ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      ) : (
+                        <History className="h-4 w-4 mr-2" />
+                      )}
+                      ใช้ค่านี้กับแชทเดิมที่มีอยู่แล้วด้วย
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    ปุ่ม &quot;บันทึก&quot; มีผลกับแชทใหม่ที่ยังไม่เคยเกิดขึ้นเท่านั้น ถ้าอยากให้แชทเดิมของบัญชีนี้ใช้ค่านี้ด้วย ให้กดปุ่มขวา
+                    (จะบันทึกให้อัตโนมัติก่อนแล้วค่อยใช้กับแชทเดิม)
+                  </p>
                 </CardContent>
               </Card>
             ))}

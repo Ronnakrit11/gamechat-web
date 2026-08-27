@@ -1010,6 +1010,12 @@ export const botDefaultsApi = {
       method: "PUT",
       body: data,
     }),
+
+  applyToExisting: (channelType: string, channelId: string) =>
+    request<{ updatedCount: number; botEnabled: boolean; aiEnabled: boolean }>(
+      `/api/bot-defaults/${channelType}/${channelId}/apply`,
+      { method: "POST" }
+    ),
 }
 
 // Follow-up Flow API
