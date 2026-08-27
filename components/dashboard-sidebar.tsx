@@ -361,8 +361,13 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
   }, [user.package_expires_at, isOwner])
   // A platform owner may have assigned this account a package that restricts
   // which menu items are usable. Empty list = no restriction (default/legacy behavior).
+  // "/bot-defaults" is exempt: it's a settings screen for channels the tenant
+  // already has, not a paid module, and existing packages predate this page so
+  // none of them list it — gating it would hide it for everyone until every
+  // package gets manually re-saved.
   const moduleAllowed = React.useCallback(
-    (url: string) => user.platform_modules.length === 0 || user.platform_modules.includes(url),
+    (url: string) =>
+      url === "/bot-defaults" || user.platform_modules.length === 0 || user.platform_modules.includes(url),
     [user.platform_modules]
   )
   // Package expiry to show in the sidebar profile: platform-assigned package for
