@@ -960,6 +960,28 @@ export const aiSettingsApi = {
     }),
 }
 
+// Bot/AI Defaults API — default toggle state applied to brand-new conversations
+export interface BotDefaultItem {
+  id: string
+  tenantId: string
+  channelType: string
+  channelId: string
+  botEnabled: boolean
+  aiEnabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const botDefaultsApi = {
+  list: () => request<BotDefaultItem[]>("/api/bot-defaults"),
+
+  upsert: (channelType: string, channelId: string, data: { botEnabled: boolean; aiEnabled: boolean }) =>
+    request<BotDefaultItem>(`/api/bot-defaults/${channelType}/${channelId}`, {
+      method: "PUT",
+      body: data,
+    }),
+}
+
 // Follow-up Flow API
 export type FollowUpChannelType = "line" | "whatsapp" | "telegram"
 

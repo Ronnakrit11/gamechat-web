@@ -23,6 +23,7 @@ import {
   GitBranch,
   HandMetal,
   BrainCircuit,
+  SlidersHorizontal,
   ShoppingBag,
   FileText,
   CalendarDays,
@@ -136,6 +137,7 @@ const navSections = [
       { title: "ความรู้บอท", url: "/knowledge", icon: BookOpen },
       { title: "ความรู้ AI", url: "/ai-knowledge", icon: BrainCircuit },
       { title: "AI ตอบอัตโนมัติ", url: "/ai-auto-reply", icon: Sparkles },
+      { title: "ตั้งค่าเริ่มต้นบอท/AI", url: "/bot-defaults", icon: SlidersHorizontal },
     ],
   },
   {
