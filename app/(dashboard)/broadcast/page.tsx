@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Send, Loader2, Users, CheckCircle, XCircle, Code, Type, History, MessageSquare, Clock, Facebook, MessageCircle, AlertTriangle } from "lucide-react"
+import { Send, Loader2, Users, CheckCircle, XCircle, Code, Type, History, MessageSquare, Clock, Facebook, MessageCircle, AlertTriangle, ImagePlus, X, LayoutTemplate } from "lucide-react"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -51,6 +51,7 @@ import {
   wahaApi,
   telegramAccountApi,
   broadcastApi,
+  inboxApi,
   type Tag,
   type LineAccount,
   type BroadcastChannelType,
@@ -64,6 +65,55 @@ import { toast } from "sonner"
 interface AccountOption {
   id: string
   name: string
+}
+
+type MessageComposerMode = "text" | "template" | "flex"
+
+// LINE has no native "generic template" API — instead we build a Flex Message
+// bubble (image + title + subtitle + button) from the same simple fields used
+// for Facebook's template card, so both platforms share one "pretty card" UI.
+function buildLineFlexBubble(imageUrl: string, title: string, subtitle: string, buttonText: string, buttonUrl: string) {
+  const bodyContents: Record<string, unknown>[] = [
+    { type: "text", text: title || " ", weight: "bold", size: "lg", wrap: true },
+  ]
+  if (subtitle) {
+    bodyContents.push({ type: "text", text: subtitle, size: "sm", color: "#666666", wrap: true, margin: "md" })
+  }
+
+  const bubble: Record<string, unknown> = {
+    type: "bubble",
+    body: {
+      type: "box",
+      layout: "vertical",
+      contents: bodyContents,
+    },
+  }
+
+  if (imageUrl) {
+    bubble.hero = {
+      type: "image",
+      url: imageUrl,
+      size: "full",
+      aspectRatio: "20:13",
+      aspectMode: "cover",
+    }
+  }
+
+  if (buttonText && buttonUrl) {
+    bubble.footer = {
+      type: "box",
+      layout: "vertical",
+      contents: [
+        {
+          type: "button",
+          style: "primary",
+          action: { type: "uri", label: buttonText.slice(0, 20), uri: buttonUrl },
+        },
+      ],
+    }
+  }
+
+  return JSON.stringify(bubble)
 }
 
 const PLATFORMS: { key: BroadcastChannelType; label: string; icon: React.ElementType; accountLabel: string }[] = [
@@ -109,12 +159,24 @@ export default function BroadcastPage() {
   const [selectedTagId, setSelectedTagId] = React.useState("")
   const [selectedAccountId, setSelectedAccountId] = React.useState("")
   const [message, setMessage] = React.useState("")
-  const [messageType, setMessageType] = React.useState<"text" | "flex">("text")
+  const [messageType, setMessageType] = React.useState<MessageComposerMode>("text")
   const [flexJson, setFlexJson] = React.useState("")
   const [isSending, setIsSending] = React.useState(false)
   const [result, setResult] = React.useState<BroadcastResult | null>(null)
   const [isLoading, setIsLoading] = React.useState(true)
   const [jsonError, setJsonError] = React.useState<string | null>(null)
+
+  // Attached image — shared by plain text mode (extra image message) and
+  // template/card mode (the card's picture)
+  const [imageUrl, setImageUrl] = React.useState("")
+  const [isUploadingImage, setIsUploadingImage] = React.useState(false)
+  const imageInputRef = React.useRef<HTMLInputElement>(null)
+
+  // Template/card mode fields (Facebook generic template card / LINE flex bubble)
+  const [templateTitle, setTemplateTitle] = React.useState("")
+  const [templateSubtitle, setTemplateSubtitle] = React.useState("")
+  const [templateButtonText, setTemplateButtonText] = React.useState("")
+  const [templateButtonUrl, setTemplateButtonUrl] = React.useState("")
 
   // Audience preview (who we can actually reach — matters most for Facebook's 24h window)
   const [audience, setAudience] = React.useState<BroadcastAudienceMember[]>([])
@@ -191,7 +253,13 @@ export default function BroadcastPage() {
     setResult(null)
     setAudience([])
     setHistoryFilterAccount("all")
-    if (platform !== "line") setMessageType("text")
+    // "flex" only exists for LINE, "template" only for LINE/Facebook — drop back to
+    // plain text if the current mode isn't available on the newly selected platform
+    if (platform === "whatsapp" || platform === "telegram") {
+      setMessageType("text")
+    } else if (platform === "facebook" && messageType === "flex") {
+      setMessageType("text")
+    }
   }, [platform]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch history when tab changes or filter changes
@@ -250,6 +318,129 @@ export default function BroadcastPage() {
     setQuotasLoading(false)
   }
 
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("กรุณาเลือกไฟล์รูปภาพเท่านั้น")
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("ไฟล์ใหญ่เกินไป (สูงสุด 10MB)")
+      return
+    }
+
+    setIsUploadingImage(true)
+    const response = await inboxApi.uploadImage(file)
+    setIsUploadingImage(false)
+
+    if (response.error || !response.data?.url) {
+      toast.error("อัพโหลดรูปภาพไม่สำเร็จ: " + (response.error || ""))
+      return
+    }
+    setImageUrl(response.data.url)
+    if (imageInputRef.current) imageInputRef.current.value = ""
+  }
+
+  const renderImageAttacher = (label: string) => (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleImageSelect}
+      />
+      {imageUrl ? (
+        <div className="relative inline-block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={imageUrl} alt="แนบรูป" className="h-32 w-32 rounded-lg object-cover border" />
+          <button
+            type="button"
+            onClick={() => setImageUrl("")}
+            className="absolute -top-2 -right-2 rounded-full bg-red-500 text-white p-1 hover:bg-red-600"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => imageInputRef.current?.click()}
+          disabled={isUploadingImage}
+        >
+          {isUploadingImage ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <ImagePlus className="h-4 w-4 mr-2" />
+          )}
+          แนบรูปภาพ
+        </Button>
+      )}
+    </div>
+  )
+
+  const renderTemplateFields = () => (
+    <div className="space-y-4 rounded-lg border p-4">
+      {renderImageAttacher("รูปภาพการ์ด")}
+
+      <div className="space-y-2">
+        <Label>หัวข้อ *</Label>
+        <input
+          type="text"
+          placeholder="เช่น โปรโมชั่นพิเศษเดือนนี้!"
+          value={templateTitle}
+          onChange={(e) => setTemplateTitle(e.target.value)}
+          maxLength={80}
+          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label>รายละเอียด (ถ้ามี)</Label>
+        <Textarea
+          placeholder="รายละเอียดเพิ่มเติมของโปรโมชั่น/ข่าวสาร..."
+          value={templateSubtitle}
+          onChange={(e) => setTemplateSubtitle(e.target.value)}
+          rows={3}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>ข้อความปุ่ม (ถ้ามี)</Label>
+          <input
+            type="text"
+            placeholder="เช่น ดูรายละเอียด"
+            value={templateButtonText}
+            onChange={(e) => setTemplateButtonText(e.target.value)}
+            maxLength={20}
+            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label>ลิงก์ปุ่ม (ถ้ามี)</Label>
+          <input
+            type="text"
+            placeholder="https://..."
+            value={templateButtonUrl}
+            onChange={(e) => setTemplateButtonUrl(e.target.value)}
+            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {platform === "line"
+          ? "จะแสดงเป็นการ์ด LINE Flex Message พร้อมรูป หัวข้อ รายละเอียด และปุ่ม"
+          : "จะแสดงเป็น Generic Template ของ Facebook Messenger พร้อมรูป หัวข้อ รายละเอียด และปุ่ม"}
+      </p>
+    </div>
+  )
+
   const validateFlexJson = (json: string): boolean => {
     try {
       const parsed = JSON.parse(json)
@@ -280,8 +471,8 @@ export default function BroadcastPage() {
       return
     }
 
-    if (messageType === "text" && !message.trim()) {
-      toast.error("กรุณากรอกข้อความ")
+    if (messageType === "text" && !message.trim() && !imageUrl) {
+      toast.error("กรุณากรอกข้อความ หรือแนบรูปภาพ")
       return
     }
 
@@ -296,18 +487,46 @@ export default function BroadcastPage() {
       }
     }
 
+    if (messageType === "template") {
+      if (!templateTitle.trim()) {
+        toast.error("กรุณากรอกหัวข้อการ์ด")
+        return
+      }
+      if (templateButtonUrl.trim() && !templateButtonText.trim()) {
+        toast.error("กรุณากรอกข้อความปุ่ม")
+        return
+      }
+    }
+
     setIsSending(true)
     setResult(null)
 
     try {
+      const isLineTemplate = messageType === "template" && platform === "line"
+      const effectiveMessageType = isLineTemplate ? "flex" : messageType
+      const effectiveFlexJson = isLineTemplate
+        ? buildLineFlexBubble(imageUrl, templateTitle.trim(), templateSubtitle.trim(), templateButtonText.trim(), templateButtonUrl.trim())
+        : messageType === "flex"
+        ? flexJson
+        : undefined
+
       const response = await broadcastApi.send({
         tagId: selectedTagId,
         ...(platform === "line"
           ? { lineAccountId: selectedAccountId }
           : { channelType: platform, channelId: selectedAccountId }),
         message: messageType === "text" ? message.trim() : "",
-        messageType,
-        flexJson: messageType === "flex" ? flexJson : undefined,
+        imageUrl: messageType !== "flex" ? imageUrl || undefined : undefined,
+        messageType: effectiveMessageType,
+        flexJson: effectiveFlexJson,
+        ...(messageType === "template" && !isLineTemplate
+          ? {
+              templateTitle: templateTitle.trim(),
+              templateSubtitle: templateSubtitle.trim() || undefined,
+              templateButtonText: templateButtonText.trim() || undefined,
+              templateButtonUrl: templateButtonUrl.trim() || undefined,
+            }
+          : {}),
       })
 
       if (response.error) {
@@ -557,57 +776,72 @@ export default function BroadcastPage() {
 
                     <div className="space-y-2">
                       <Label>ประเภทข้อความ</Label>
-                      {platform === "line" ? (
-                        <Tabs value={messageType} onValueChange={(v) => setMessageType(v as "text" | "flex")}>
-                          <TabsList className="grid w-full grid-cols-2">
+                      {platform === "line" || platform === "facebook" ? (
+                        <Tabs value={messageType} onValueChange={(v) => setMessageType(v as MessageComposerMode)}>
+                          <TabsList className={`grid w-full ${platform === "line" ? "grid-cols-3" : "grid-cols-2"}`}>
                             <TabsTrigger value="text" className="gap-2">
                               <Type className="h-4 w-4" />
                               ข้อความ
                             </TabsTrigger>
-                            <TabsTrigger value="flex" className="gap-2">
-                              <Code className="h-4 w-4" />
-                              Flex Message
+                            <TabsTrigger value="template" className="gap-2">
+                              <LayoutTemplate className="h-4 w-4" />
+                              การ์ดสวยๆ
                             </TabsTrigger>
+                            {platform === "line" && (
+                              <TabsTrigger value="flex" className="gap-2">
+                                <Code className="h-4 w-4" />
+                                Flex JSON
+                              </TabsTrigger>
+                            )}
                           </TabsList>
-                          <TabsContent value="text" className="mt-4">
+                          <TabsContent value="text" className="mt-4 space-y-3">
                             <Textarea
                               placeholder="พิมพ์ข้อความที่ต้องการส่ง..."
                               value={message}
                               onChange={(e) => setMessage(e.target.value)}
                               rows={5}
                             />
+                            {renderImageAttacher("แนบรูปภาพ (ถ้ามี)")}
                           </TabsContent>
-                          <TabsContent value="flex" className="mt-4 space-y-2">
-                            <textarea
-                              placeholder="วาง Flex Message JSON ที่นี่..."
-                              value={flexJson}
-                              onChange={(e) => handleFlexJsonChange(e.target.value)}
-                              rows={15}
-                              className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs resize-y min-h-[200px] max-h-[500px] overflow-auto"
-                            />
-                            {jsonError && (
-                              <p className="text-sm text-red-500">{jsonError}</p>
-                            )}
-                            <p className="text-xs text-muted-foreground">
-                              สร้าง Flex Message ได้ที่{" "}
-                              <a
-                                href="https://developers.line.biz/flex-simulator/"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-primary underline"
-                              >
-                                LINE Flex Message Simulator
-                              </a>
-                            </p>
+                          <TabsContent value="template" className="mt-4">
+                            {renderTemplateFields()}
                           </TabsContent>
+                          {platform === "line" && (
+                            <TabsContent value="flex" className="mt-4 space-y-2">
+                              <textarea
+                                placeholder="วาง Flex Message JSON ที่นี่..."
+                                value={flexJson}
+                                onChange={(e) => handleFlexJsonChange(e.target.value)}
+                                rows={15}
+                                className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs resize-y min-h-[200px] max-h-[500px] overflow-auto"
+                              />
+                              {jsonError && (
+                                <p className="text-sm text-red-500">{jsonError}</p>
+                              )}
+                              <p className="text-xs text-muted-foreground">
+                                สร้าง Flex Message ได้ที่{" "}
+                                <a
+                                  href="https://developers.line.biz/flex-simulator/"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-primary underline"
+                                >
+                                  LINE Flex Message Simulator
+                                </a>
+                              </p>
+                            </TabsContent>
+                          )}
                         </Tabs>
                       ) : (
-                        <Textarea
-                          placeholder="พิมพ์ข้อความที่ต้องการส่ง..."
-                          value={message}
-                          onChange={(e) => setMessage(e.target.value)}
-                          rows={5}
-                        />
+                        <div className="space-y-3">
+                          <Textarea
+                            placeholder="พิมพ์ข้อความที่ต้องการส่ง..."
+                            value={message}
+                            onChange={(e) => setMessage(e.target.value)}
+                            rows={5}
+                          />
+                          {renderImageAttacher("แนบรูปภาพ (ถ้ามี)")}
+                        </div>
                       )}
                     </div>
 
@@ -617,8 +851,9 @@ export default function BroadcastPage() {
                         isSending ||
                         !selectedTagId ||
                         !selectedAccountId ||
-                        (messageType === "text" && !message.trim()) ||
-                        (messageType === "flex" && (!flexJson.trim() || !!jsonError))
+                        (messageType === "text" && !message.trim() && !imageUrl) ||
+                        (messageType === "flex" && (!flexJson.trim() || !!jsonError)) ||
+                        (messageType === "template" && !templateTitle.trim())
                       }
                       className="w-full"
                     >
@@ -736,7 +971,11 @@ export default function BroadcastPage() {
                                 </span>
                               </TableCell>
                               <TableCell className="max-w-[200px] truncate text-sm">
-                                {item.messageType === "flex" ? "[Flex Message]" : item.message || "-"}
+                                {item.messageType === "flex"
+                                  ? `[การ์ด] ${item.message || ""}`.trim()
+                                  : item.messageType === "template"
+                                  ? `[การ์ด] ${item.message || ""}`.trim()
+                                  : item.message || (item.imageUrl ? "[รูปภาพ]" : "-")}
                               </TableCell>
                               <TableCell className="text-center">{item.totalUsers}</TableCell>
                               <TableCell className="text-center text-green-600">{item.successCount}</TableCell>

@@ -489,8 +489,12 @@ export const broadcastApi = {
     channelId?: string;
     message: string;
     imageUrl?: string;
-    messageType?: "text" | "flex";
+    messageType?: "text" | "flex" | "template";
     flexJson?: string;
+    templateTitle?: string;
+    templateSubtitle?: string;
+    templateButtonText?: string;
+    templateButtonUrl?: string;
   }) =>
     request<BroadcastResult>("/api/broadcast", {
       method: "POST",
