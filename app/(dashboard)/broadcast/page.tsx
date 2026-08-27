@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Send, Loader2, Users, CheckCircle, XCircle, Code, Type, History, MessageSquare, Clock } from "lucide-react"
+import { Send, Loader2, Users, CheckCircle, XCircle, Code, Type, History, MessageSquare, Clock, Facebook, MessageCircle, AlertTriangle } from "lucide-react"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
+import { Badge } from "@/components/ui/badge"
 import {
   Select,
   SelectContent,
@@ -42,8 +43,35 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { tagApi, lineAccountApi, broadcastApi, type Tag, type LineAccount, type BroadcastResult, type BroadcastHistory, type LineAccountQuota } from "@/lib/api"
+import {
+  tagApi,
+  lineAccountApi,
+  facebookPageApi,
+  whatsappAccountApi,
+  wahaApi,
+  telegramAccountApi,
+  broadcastApi,
+  type Tag,
+  type LineAccount,
+  type BroadcastChannelType,
+  type BroadcastResult,
+  type BroadcastHistory,
+  type BroadcastAudienceMember,
+  type LineAccountQuota,
+} from "@/lib/api"
 import { toast } from "sonner"
+
+interface AccountOption {
+  id: string
+  name: string
+}
+
+const PLATFORMS: { key: BroadcastChannelType; label: string; icon: React.ElementType; accountLabel: string }[] = [
+  { key: "line", label: "LINE OA", icon: MessageSquare, accountLabel: "เลือก LINE OA" },
+  { key: "facebook", label: "Facebook", icon: Facebook, accountLabel: "เลือกเพจ Facebook" },
+  { key: "whatsapp", label: "WhatsApp", icon: MessageCircle, accountLabel: "เลือกบัญชี WhatsApp" },
+  { key: "telegram", label: "Telegram", icon: Send, accountLabel: "เลือกบอท Telegram" },
+]
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr)
@@ -61,11 +89,25 @@ function formatNumber(num: number): string {
   return num.toLocaleString()
 }
 
+function formatHoursRemaining(hoursSince?: number): string {
+  if (hoursSince === undefined) return "-"
+  const remaining = 24 - hoursSince
+  if (remaining <= 0) return "เกิน 24 ชม.แล้ว"
+  if (remaining < 1) return `เหลือ ${Math.round(remaining * 60)} นาที`
+  return `เหลือ ${remaining.toFixed(1)} ชม.`
+}
+
 export default function BroadcastPage() {
+  const [platform, setPlatform] = React.useState<BroadcastChannelType>("line")
+
   const [tags, setTags] = React.useState<Tag[]>([])
-  const [lineAccounts, setLineAccounts] = React.useState<LineAccount[]>([])
+  const [lineAccounts, setLineAccounts] = React.useState<AccountOption[]>([])
+  const [facebookAccounts, setFacebookAccounts] = React.useState<AccountOption[]>([])
+  const [whatsappAccounts, setWhatsappAccounts] = React.useState<AccountOption[]>([])
+  const [telegramAccounts, setTelegramAccounts] = React.useState<AccountOption[]>([])
+
   const [selectedTagId, setSelectedTagId] = React.useState("")
-  const [selectedLineAccountId, setSelectedLineAccountId] = React.useState("")
+  const [selectedAccountId, setSelectedAccountId] = React.useState("")
   const [message, setMessage] = React.useState("")
   const [messageType, setMessageType] = React.useState<"text" | "flex">("text")
   const [flexJson, setFlexJson] = React.useState("")
@@ -73,6 +115,10 @@ export default function BroadcastPage() {
   const [result, setResult] = React.useState<BroadcastResult | null>(null)
   const [isLoading, setIsLoading] = React.useState(true)
   const [jsonError, setJsonError] = React.useState<string | null>(null)
+
+  // Audience preview (who we can actually reach — matters most for Facebook's 24h window)
+  const [audience, setAudience] = React.useState<BroadcastAudienceMember[]>([])
+  const [audienceLoading, setAudienceLoading] = React.useState(false)
 
   // History and Quota state
   const [activeTab, setActiveTab] = React.useState("send")
@@ -83,28 +129,51 @@ export default function BroadcastPage() {
   const [quotasLoading, setQuotasLoading] = React.useState(false)
   const [historyFilterAccount, setHistoryFilterAccount] = React.useState("all")
 
+  const currentPlatformMeta = PLATFORMS.find((p) => p.key === platform)!
+
+  const accountsForPlatform = React.useMemo<AccountOption[]>(() => {
+    switch (platform) {
+      case "line":
+        return lineAccounts
+      case "facebook":
+        return facebookAccounts
+      case "whatsapp":
+        return whatsappAccounts
+      case "telegram":
+        return telegramAccounts
+    }
+  }, [platform, lineAccounts, facebookAccounts, whatsappAccounts, telegramAccounts])
+
   React.useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true)
-      const [tagsResponse, accountsResponse] = await Promise.all([
+      const [tagsRes, lineRes, fbRes, waRes, wahaRes, tgRes] = await Promise.all([
         tagApi.list(),
         lineAccountApi.list(),
+        facebookPageApi.list(),
+        whatsappAccountApi.list(),
+        wahaApi.list(),
+        telegramAccountApi.list(),
       ])
 
-      if (tagsResponse.data) {
-        setTags(tagsResponse.data)
-      }
-      if (accountsResponse.data) {
-        setLineAccounts(accountsResponse.data)
-        if (accountsResponse.data.length > 0) {
-          setSelectedLineAccountId(accountsResponse.data[0].id)
-        }
-      }
+      if (tagsRes.data) setTags(tagsRes.data)
+
+      const lineList: LineAccount[] = lineRes.data || []
+      setLineAccounts(lineList.map((a) => ({ id: a.id, name: a.name })))
+      if (lineList.length > 0) setSelectedAccountId(lineList[0].id)
+
+      setFacebookAccounts((fbRes.data || []).map((a) => ({ id: a.id, name: a.name })))
+      setWhatsappAccounts([
+        ...(waRes.data || []).map((a) => ({ id: a.id, name: a.name })),
+        ...(wahaRes.data || []).map((a) => ({ id: a.id, name: a.name })),
+      ])
+      setTelegramAccounts((tgRes.data || []).map((a) => ({ id: a.id, name: a.name })))
+
       setIsLoading(false)
     }
     fetchData()
 
-    // Fetch quotas in background (non-blocking)
+    // Fetch LINE quotas in background (non-blocking)
     const fetchQuotasBackground = async () => {
       setQuotasLoading(true)
       const quotasResponse = await broadcastApi.getQuotas()
@@ -116,20 +185,53 @@ export default function BroadcastPage() {
     fetchQuotasBackground()
   }, [])
 
+  // Reset the selected account + result when switching platform
+  React.useEffect(() => {
+    setSelectedAccountId(accountsForPlatform[0]?.id || "")
+    setResult(null)
+    setAudience([])
+    setHistoryFilterAccount("all")
+    if (platform !== "line") setMessageType("text")
+  }, [platform]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Fetch history when tab changes or filter changes
   React.useEffect(() => {
     if (activeTab === "history") {
       fetchHistory()
     }
-  }, [activeTab, historyFilterAccount])
+  }, [activeTab, historyFilterAccount, platform]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Quotas are prefetched on page load, no need to fetch on tab change
+  // Audience preview: fetch whenever tag/account/platform changes (skip for LINE — no reachability restriction there)
+  React.useEffect(() => {
+    if (platform === "line" || !selectedTagId || !selectedAccountId) {
+      setAudience([])
+      return
+    }
+    let cancelled = false
+    setAudienceLoading(true)
+    broadcastApi
+      .getAudience({ tagId: selectedTagId, channelType: platform, channelId: selectedAccountId })
+      .then((res) => {
+        if (!cancelled) setAudience(res.data?.members || [])
+      })
+      .finally(() => {
+        if (!cancelled) setAudienceLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [platform, selectedTagId, selectedAccountId])
 
   const fetchHistory = async () => {
     setHistoryLoading(true)
-    const params: { lineAccountId?: string; limit: number } = { limit: 50 }
+    const params: { lineAccountId?: string; channelType?: BroadcastChannelType; channelId?: string; limit: number } = { limit: 50 }
     if (historyFilterAccount !== "all") {
-      params.lineAccountId = historyFilterAccount
+      if (platform === "line") {
+        params.lineAccountId = historyFilterAccount
+      } else {
+        params.channelType = platform
+        params.channelId = historyFilterAccount
+      }
     }
     const response = await broadcastApi.getHistory(params)
     if (response.data) {
@@ -173,8 +275,8 @@ export default function BroadcastPage() {
   }
 
   const handleSend = async () => {
-    if (!selectedTagId || !selectedLineAccountId) {
-      toast.error("กรุณาเลือก Tag และ LINE OA")
+    if (!selectedTagId || !selectedAccountId) {
+      toast.error(`กรุณาเลือก Tag และ${currentPlatformMeta.accountLabel.replace("เลือก", "")}`)
       return
     }
 
@@ -200,7 +302,9 @@ export default function BroadcastPage() {
     try {
       const response = await broadcastApi.send({
         tagId: selectedTagId,
-        lineAccountId: selectedLineAccountId,
+        ...(platform === "line"
+          ? { lineAccountId: selectedAccountId }
+          : { channelType: platform, channelId: selectedAccountId }),
         message: messageType === "text" ? message.trim() : "",
         messageType,
         flexJson: messageType === "flex" ? flexJson : undefined,
@@ -216,8 +320,14 @@ export default function BroadcastPage() {
         if (response.data.totalUsers === 0) {
           toast.warning("ไม่พบผู้ใช้ที่มี Tag นี้")
         }
-        // Refresh quotas after sending
-        fetchQuotas()
+        if (platform === "line") {
+          fetchQuotas()
+        }
+        if (platform !== "line" && selectedTagId && selectedAccountId) {
+          broadcastApi
+            .getAudience({ tagId: selectedTagId, channelType: platform, channelId: selectedAccountId })
+            .then((res) => setAudience(res.data?.members || []))
+        }
       }
     } catch {
       toast.error("เกิดข้อผิดพลาด")
@@ -227,6 +337,8 @@ export default function BroadcastPage() {
   }
 
   const selectedTag = tags.find((t) => t.id === selectedTagId)
+  const eligibleCount = audience.filter((m) => m.eligible).length
+  const ineligibleCount = audience.length - eligibleCount
 
   return (
     <>
@@ -245,8 +357,29 @@ export default function BroadcastPage() {
       <div className="flex-1 p-6 overflow-auto">
         <div className="max-w-4xl mx-auto space-y-6">
           <div>
-            <h1 className="text-2xl font-bold">LINE Broadcast</h1>
-            <p className="text-muted-foreground">ส่งข้อความถึงลูกค้าตาม Tag ที่เลือก</p>
+            <h1 className="text-2xl font-bold">Broadcast</h1>
+            <p className="text-muted-foreground">ส่งข้อความถึงลูกค้าตาม Tag ที่เลือก แยกตามช่องทาง</p>
+          </div>
+
+          {/* Platform selector */}
+          <div className="grid grid-cols-4 gap-2">
+            {PLATFORMS.map((p) => {
+              const Icon = p.icon
+              return (
+                <button
+                  key={p.key}
+                  onClick={() => setPlatform(p.key)}
+                  className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                    platform === p.key
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-input text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {p.label}
+                </button>
+              )
+            })}
           </div>
 
           {isLoading ? (
@@ -255,7 +388,7 @@ export default function BroadcastPage() {
             </div>
           ) : (
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="grid w-full grid-cols-3">
+              <TabsList className={`grid w-full ${platform === "line" ? "grid-cols-3" : "grid-cols-2"}`}>
                 <TabsTrigger value="send" className="gap-2">
                   <Send className="h-4 w-4" />
                   ส่ง Broadcast
@@ -264,10 +397,12 @@ export default function BroadcastPage() {
                   <History className="h-4 w-4" />
                   ประวัติ
                 </TabsTrigger>
-                <TabsTrigger value="quota" className="gap-2">
-                  <MessageSquare className="h-4 w-4" />
-                  Quota
-                </TabsTrigger>
+                {platform === "line" && (
+                  <TabsTrigger value="quota" className="gap-2">
+                    <MessageSquare className="h-4 w-4" />
+                    Quota
+                  </TabsTrigger>
+                )}
               </TabsList>
 
               {/* Send Tab */}
@@ -275,9 +410,19 @@ export default function BroadcastPage() {
                 <Card>
                   <CardHeader>
                     <CardTitle>ส่งข้อความ Broadcast</CardTitle>
-                    <CardDescription>เลือก Tag และ LINE OA ที่ต้องการส่ง</CardDescription>
+                    <CardDescription>เลือก Tag และ{currentPlatformMeta.accountLabel.replace("เลือก", "")}ที่ต้องการส่ง</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    {platform === "facebook" && (
+                      <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+                        <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                        <p className="text-xs">
+                          Facebook Messenger อนุญาตให้ส่งข้อความถึงลูกค้าได้เฉพาะภายใน 24 ชั่วโมงหลังลูกค้าทักมาล่าสุด (นโยบายของ Meta)
+                          ลูกค้าที่เกิน 24 ชม. จะถูกข้ามอัตโนมัติและไม่นับเป็นข้อความล้มเหลว
+                        </p>
+                      </div>
+                    )}
+
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label>เลือก Tag</Label>
@@ -286,43 +431,54 @@ export default function BroadcastPage() {
                             <SelectValue placeholder="เลือก Tag" />
                           </SelectTrigger>
                           <SelectContent>
-                            {tags.length === 0 ? (
-                              <SelectItem value="none" disabled>ยังไม่มี Tag</SelectItem>
+                            <SelectItem value="all">
+                              <div className="flex items-center gap-2">
+                                <Users className="w-3 h-3" />
+                                ทุกคน (ไม่จำกัด Tag)
+                              </div>
+                            </SelectItem>
+                            {tags.map((tag) => (
+                              <SelectItem key={tag.id} value={tag.id}>
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className="w-3 h-3 rounded-full"
+                                    style={{ backgroundColor: tag.color }}
+                                  />
+                                  {tag.name}
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>{currentPlatformMeta.accountLabel}</Label>
+                        <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
+                          <SelectTrigger>
+                            <SelectValue placeholder={currentPlatformMeta.accountLabel} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {accountsForPlatform.length === 0 ? (
+                              <SelectItem value="none" disabled>ยังไม่มีบัญชีที่เชื่อมต่อ</SelectItem>
                             ) : (
-                              tags.map((tag) => (
-                                <SelectItem key={tag.id} value={tag.id}>
-                                  <div className="flex items-center gap-2">
-                                    <span
-                                      className="w-3 h-3 rounded-full"
-                                      style={{ backgroundColor: tag.color }}
-                                    />
-                                    {tag.name}
-                                  </div>
+                              accountsForPlatform.map((account) => (
+                                <SelectItem key={account.id} value={account.id}>
+                                  {account.name}
                                 </SelectItem>
                               ))
                             )}
                           </SelectContent>
                         </Select>
                       </div>
-
-                      <div className="space-y-2">
-                        <Label>เลือก LINE OA</Label>
-                        <Select value={selectedLineAccountId} onValueChange={setSelectedLineAccountId}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="เลือก LINE OA" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {lineAccounts.map((account) => (
-                              <SelectItem key={account.id} value={account.id}>
-                                {account.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
                     </div>
 
-                    {selectedTag && (
+                    {selectedTagId === "all" ? (
+                      <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+                        <Users className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">จะส่งถึงลูกค้า<b>ทุกคน</b>ในบัญชีนี้ ไม่จำกัดว่ามี Tag หรือไม่</span>
+                      </div>
+                    ) : selectedTag ? (
                       <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
                         <Users className="h-4 w-4 text-muted-foreground" />
                         <span className="text-sm">
@@ -335,53 +491,124 @@ export default function BroadcastPage() {
                           </span>
                         </span>
                       </div>
+                    ) : null}
+
+                    {/* Audience preview — who we can actually reach right now */}
+                    {platform !== "line" && selectedTagId && selectedAccountId && (
+                      <div className="rounded-lg border">
+                        <div className="flex items-center justify-between p-3 border-b bg-muted/50">
+                          <span className="text-sm font-medium">รายชื่อที่จะส่งถึง</span>
+                          {audienceLoading ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                          ) : (
+                            <div className="flex items-center gap-2 text-xs">
+                              <Badge variant="outline" className="bg-green-500/10 text-green-700 border-green-200">
+                                ส่งได้ {eligibleCount}
+                              </Badge>
+                              {platform === "facebook" && (
+                                <Badge variant="outline" className="bg-red-500/10 text-red-700 border-red-200">
+                                  เกิน 24 ชม. {ineligibleCount}
+                                </Badge>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        {!audienceLoading && audience.length > 0 && (
+                          <div className="max-h-64 overflow-y-auto">
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead>ลูกค้า</TableHead>
+                                  {platform === "facebook" && <TableHead>ทักล่าสุด</TableHead>}
+                                  <TableHead className="text-right">สถานะ</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {audience.map((m) => (
+                                  <TableRow key={m.conversationId}>
+                                    <TableCell className="text-sm">{m.customerName || "ไม่ทราบชื่อ"}</TableCell>
+                                    {platform === "facebook" && (
+                                      <TableCell className="text-xs text-muted-foreground">
+                                        {formatHoursRemaining(m.hoursSinceLastMessage)}
+                                      </TableCell>
+                                    )}
+                                    <TableCell className="text-right">
+                                      {m.eligible ? (
+                                        <Badge variant="outline" className="bg-green-500/10 text-green-700 border-green-200">
+                                          ส่งได้
+                                        </Badge>
+                                      ) : (
+                                        <Badge variant="outline" className="bg-red-500/10 text-red-700 border-red-200">
+                                          เกิน 24 ชม.
+                                        </Badge>
+                                      )}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                        {!audienceLoading && audience.length === 0 && (
+                          <p className="p-3 text-xs text-muted-foreground">ไม่พบลูกค้าที่มี Tag นี้ในบัญชีนี้</p>
+                        )}
+                      </div>
                     )}
 
                     <div className="space-y-2">
                       <Label>ประเภทข้อความ</Label>
-                      <Tabs value={messageType} onValueChange={(v) => setMessageType(v as "text" | "flex")}>
-                        <TabsList className="grid w-full grid-cols-2">
-                          <TabsTrigger value="text" className="gap-2">
-                            <Type className="h-4 w-4" />
-                            ข้อความ
-                          </TabsTrigger>
-                          <TabsTrigger value="flex" className="gap-2">
-                            <Code className="h-4 w-4" />
-                            Flex Message
-                          </TabsTrigger>
-                        </TabsList>
-                        <TabsContent value="text" className="mt-4">
-                          <Textarea
-                            placeholder="พิมพ์ข้อความที่ต้องการส่ง..."
-                            value={message}
-                            onChange={(e) => setMessage(e.target.value)}
-                            rows={5}
-                          />
-                        </TabsContent>
-                        <TabsContent value="flex" className="mt-4 space-y-2">
-                          <textarea
-                            placeholder="วาง Flex Message JSON ที่นี่..."
-                            value={flexJson}
-                            onChange={(e) => handleFlexJsonChange(e.target.value)}
-                            rows={15}
-                            className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs resize-y min-h-[200px] max-h-[500px] overflow-auto"
-                          />
-                          {jsonError && (
-                            <p className="text-sm text-red-500">{jsonError}</p>
-                          )}
-                          <p className="text-xs text-muted-foreground">
-                            สร้าง Flex Message ได้ที่{" "}
-                            <a
-                              href="https://developers.line.biz/flex-simulator/"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-primary underline"
-                            >
-                              LINE Flex Message Simulator
-                            </a>
-                          </p>
-                        </TabsContent>
-                      </Tabs>
+                      {platform === "line" ? (
+                        <Tabs value={messageType} onValueChange={(v) => setMessageType(v as "text" | "flex")}>
+                          <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="text" className="gap-2">
+                              <Type className="h-4 w-4" />
+                              ข้อความ
+                            </TabsTrigger>
+                            <TabsTrigger value="flex" className="gap-2">
+                              <Code className="h-4 w-4" />
+                              Flex Message
+                            </TabsTrigger>
+                          </TabsList>
+                          <TabsContent value="text" className="mt-4">
+                            <Textarea
+                              placeholder="พิมพ์ข้อความที่ต้องการส่ง..."
+                              value={message}
+                              onChange={(e) => setMessage(e.target.value)}
+                              rows={5}
+                            />
+                          </TabsContent>
+                          <TabsContent value="flex" className="mt-4 space-y-2">
+                            <textarea
+                              placeholder="วาง Flex Message JSON ที่นี่..."
+                              value={flexJson}
+                              onChange={(e) => handleFlexJsonChange(e.target.value)}
+                              rows={15}
+                              className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-xs resize-y min-h-[200px] max-h-[500px] overflow-auto"
+                            />
+                            {jsonError && (
+                              <p className="text-sm text-red-500">{jsonError}</p>
+                            )}
+                            <p className="text-xs text-muted-foreground">
+                              สร้าง Flex Message ได้ที่{" "}
+                              <a
+                                href="https://developers.line.biz/flex-simulator/"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary underline"
+                              >
+                                LINE Flex Message Simulator
+                              </a>
+                            </p>
+                          </TabsContent>
+                        </Tabs>
+                      ) : (
+                        <Textarea
+                          placeholder="พิมพ์ข้อความที่ต้องการส่ง..."
+                          value={message}
+                          onChange={(e) => setMessage(e.target.value)}
+                          rows={5}
+                        />
+                      )}
                     </div>
 
                     <Button
@@ -389,7 +616,7 @@ export default function BroadcastPage() {
                       disabled={
                         isSending ||
                         !selectedTagId ||
-                        !selectedLineAccountId ||
+                        !selectedAccountId ||
                         (messageType === "text" && !message.trim()) ||
                         (messageType === "flex" && (!flexJson.trim() || !!jsonError))
                       }
@@ -411,7 +638,7 @@ export default function BroadcastPage() {
                     {result && (
                       <div className="p-4 bg-muted rounded-lg space-y-2">
                         <h4 className="font-medium">ผลการส่ง</h4>
-                        <div className="grid grid-cols-3 gap-4 text-center">
+                        <div className={`grid gap-4 text-center ${result.outsideWindowCount ? "grid-cols-4" : "grid-cols-3"}`}>
                           <div>
                             <p className="text-2xl font-bold">{result.totalUsers}</p>
                             <p className="text-xs text-muted-foreground">ทั้งหมด</p>
@@ -428,6 +655,14 @@ export default function BroadcastPage() {
                               <XCircle className="h-3 w-3" /> ล้มเหลว
                             </p>
                           </div>
+                          {!!result.outsideWindowCount && (
+                            <div>
+                              <p className="text-2xl font-bold text-amber-600">{result.outsideWindowCount}</p>
+                              <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
+                                <AlertTriangle className="h-3 w-3" /> เกิน 24 ชม.
+                              </p>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
@@ -446,11 +681,11 @@ export default function BroadcastPage() {
                       </div>
                       <Select value={historyFilterAccount} onValueChange={setHistoryFilterAccount}>
                         <SelectTrigger className="w-[200px]">
-                          <SelectValue placeholder="เลือก LINE OA" />
+                          <SelectValue placeholder={currentPlatformMeta.accountLabel} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="all">ทุก LINE OA</SelectItem>
-                          {lineAccounts.map((account) => (
+                          <SelectItem value="all">ทุกบัญชี</SelectItem>
+                          {accountsForPlatform.map((account) => (
                             <SelectItem key={account.id} value={account.id}>
                               {account.name}
                             </SelectItem>
@@ -474,7 +709,7 @@ export default function BroadcastPage() {
                         <TableHeader>
                           <TableRow>
                             <TableHead>วันที่</TableHead>
-                            <TableHead>LINE OA</TableHead>
+                            <TableHead>บัญชี</TableHead>
                             <TableHead>Tag</TableHead>
                             <TableHead>ข้อความ</TableHead>
                             <TableHead className="text-center">ส่ง</TableHead>
@@ -491,7 +726,7 @@ export default function BroadcastPage() {
                                   {formatDate(item.createdAt)}
                                 </div>
                               </TableCell>
-                              <TableCell className="font-medium">{item.lineAccountName}</TableCell>
+                              <TableCell className="font-medium">{item.channelName || item.lineAccountName || "-"}</TableCell>
                               <TableCell>
                                 <span
                                   className="px-2 py-0.5 rounded text-xs"
@@ -515,99 +750,101 @@ export default function BroadcastPage() {
                 </Card>
               </TabsContent>
 
-              {/* Quota Tab */}
-              <TabsContent value="quota" className="mt-6">
-                <div className="grid gap-4">
-                  {quotasLoading ? (
-                    <div className="flex justify-center py-8">
-                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                    </div>
-                  ) : quotas.length === 0 ? (
-                    <Card>
-                      <CardContent className="py-8">
-                        <div className="text-center text-muted-foreground">
-                          <MessageSquare className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                          <p>ไม่พบ LINE OA</p>
-                        </div>
+              {/* Quota Tab (LINE only) */}
+              {platform === "line" && (
+                <TabsContent value="quota" className="mt-6">
+                  <div className="grid gap-4">
+                    {quotasLoading ? (
+                      <div className="flex justify-center py-8">
+                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                      </div>
+                    ) : quotas.length === 0 ? (
+                      <Card>
+                        <CardContent className="py-8">
+                          <div className="text-center text-muted-foreground">
+                            <MessageSquare className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                            <p>ไม่พบ LINE OA</p>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      quotas.map((quota) => {
+                        const usagePercent = quota.totalQuota > 0
+                          ? Math.min((quota.usedQuota / quota.totalQuota) * 100, 100)
+                          : 0
+                        const isLow = quota.totalQuota > 0 && quota.remaining < quota.totalQuota * 0.2
+                        const isUnlimited = quota.totalQuota < 0
+
+                        return (
+                          <Card key={quota.id}>
+                            <CardHeader className="pb-2">
+                              <div className="flex items-center justify-between">
+                                <CardTitle className="text-lg">{quota.name}</CardTitle>
+                                <span className={`text-xs px-2 py-1 rounded ${
+                                  quota.quotaType === "none" ? "bg-green-100 text-green-700" :
+                                  quota.quotaType === "limited" ? "bg-blue-100 text-blue-700" :
+                                  "bg-purple-100 text-purple-700"
+                                }`}>
+                                  {quota.quotaType === "none" ? "Free" :
+                                   quota.quotaType === "limited" ? "Limited" : "Premium"}
+                                </span>
+                              </div>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                              <div className="grid grid-cols-3 gap-4 text-center">
+                                <div>
+                                  <p className="text-2xl font-bold">{formatNumber(quota.totalQuota)}</p>
+                                  <p className="text-xs text-muted-foreground">Quota ทั้งหมด/เดือน</p>
+                                </div>
+                                <div>
+                                  <p className="text-2xl font-bold text-blue-600">{formatNumber(quota.usedQuota)}</p>
+                                  <p className="text-xs text-muted-foreground">ใช้ไปแล้ว</p>
+                                </div>
+                                <div>
+                                  <p className={`text-2xl font-bold ${isLow ? "text-red-600" : "text-green-600"}`}>
+                                    {formatNumber(quota.remaining)}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">เหลือ</p>
+                                </div>
+                              </div>
+
+                              {!isUnlimited && (
+                                <div className="space-y-1">
+                                  <div className="flex justify-between text-xs text-muted-foreground">
+                                    <span>การใช้งาน</span>
+                                    <span>{usagePercent.toFixed(1)}%</span>
+                                  </div>
+                                  <Progress
+                                    value={usagePercent}
+                                    className={`h-2 ${isLow ? "[&>div]:bg-red-500" : ""}`}
+                                  />
+                                </div>
+                              )}
+
+                              {isLow && !isUnlimited && (
+                                <p className="text-xs text-red-600 flex items-center gap-1">
+                                  <XCircle className="h-3 w-3" />
+                                  Quota เหลือน้อยกว่า 20%
+                                </p>
+                              )}
+                            </CardContent>
+                          </Card>
+                        )
+                      })
+                    )}
+
+                    <Card className="bg-muted/50">
+                      <CardContent className="py-4">
+                        <p className="text-xs text-muted-foreground">
+                          * Quota จะถูกรีเซ็ตทุกวันที่ 1 ของเดือน ตามเวลา UTC
+                          <br />
+                          * ข้อมูลดึงจาก LINE Messaging API โดยตรง
+                        </p>
                       </CardContent>
                     </Card>
-                  ) : (
-                    quotas.map((quota) => {
-                      const usagePercent = quota.totalQuota > 0
-                        ? Math.min((quota.usedQuota / quota.totalQuota) * 100, 100)
-                        : 0
-                      const isLow = quota.totalQuota > 0 && quota.remaining < quota.totalQuota * 0.2
-                      const isUnlimited = quota.totalQuota < 0
-
-                      return (
-                        <Card key={quota.id}>
-                          <CardHeader className="pb-2">
-                            <div className="flex items-center justify-between">
-                              <CardTitle className="text-lg">{quota.name}</CardTitle>
-                              <span className={`text-xs px-2 py-1 rounded ${
-                                quota.quotaType === "none" ? "bg-green-100 text-green-700" :
-                                quota.quotaType === "limited" ? "bg-blue-100 text-blue-700" :
-                                "bg-purple-100 text-purple-700"
-                              }`}>
-                                {quota.quotaType === "none" ? "Free" :
-                                 quota.quotaType === "limited" ? "Limited" : "Premium"}
-                              </span>
-                            </div>
-                          </CardHeader>
-                          <CardContent className="space-y-4">
-                            <div className="grid grid-cols-3 gap-4 text-center">
-                              <div>
-                                <p className="text-2xl font-bold">{formatNumber(quota.totalQuota)}</p>
-                                <p className="text-xs text-muted-foreground">Quota ทั้งหมด/เดือน</p>
-                              </div>
-                              <div>
-                                <p className="text-2xl font-bold text-blue-600">{formatNumber(quota.usedQuota)}</p>
-                                <p className="text-xs text-muted-foreground">ใช้ไปแล้ว</p>
-                              </div>
-                              <div>
-                                <p className={`text-2xl font-bold ${isLow ? "text-red-600" : "text-green-600"}`}>
-                                  {formatNumber(quota.remaining)}
-                                </p>
-                                <p className="text-xs text-muted-foreground">เหลือ</p>
-                              </div>
-                            </div>
-
-                            {!isUnlimited && (
-                              <div className="space-y-1">
-                                <div className="flex justify-between text-xs text-muted-foreground">
-                                  <span>การใช้งาน</span>
-                                  <span>{usagePercent.toFixed(1)}%</span>
-                                </div>
-                                <Progress
-                                  value={usagePercent}
-                                  className={`h-2 ${isLow ? "[&>div]:bg-red-500" : ""}`}
-                                />
-                              </div>
-                            )}
-
-                            {isLow && !isUnlimited && (
-                              <p className="text-xs text-red-600 flex items-center gap-1">
-                                <XCircle className="h-3 w-3" />
-                                Quota เหลือน้อยกว่า 20%
-                              </p>
-                            )}
-                          </CardContent>
-                        </Card>
-                      )
-                    })
-                  )}
-
-                  <Card className="bg-muted/50">
-                    <CardContent className="py-4">
-                      <p className="text-xs text-muted-foreground">
-                        * Quota จะถูกรีเซ็ตทุกวันที่ 1 ของเดือน ตามเวลา UTC
-                        <br />
-                        * ข้อมูลดึงจาก LINE Messaging API โดยตรง
-                      </p>
-                    </CardContent>
-                  </Card>
-                </div>
-              </TabsContent>
+                  </div>
+                </TabsContent>
+              )}
             </Tabs>
           )}
         </div>

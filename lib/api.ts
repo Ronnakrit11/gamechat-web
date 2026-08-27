@@ -433,18 +433,24 @@ export const tagApi = {
 }
 
 // Broadcast API
+export type BroadcastChannelType = "line" | "facebook" | "whatsapp" | "telegram"
+
 export interface BroadcastResult {
   totalUsers: number
   successCount: number
   failedCount: number
+  outsideWindowCount?: number
   sentAt: string
 }
 
 export interface BroadcastHistory {
   id: string
   tenantId: string
-  lineAccountId: string
-  lineAccountName: string
+  lineAccountId?: string
+  lineAccountName?: string
+  channelType: BroadcastChannelType
+  channelId: string
+  channelName?: string
   tagId: string
   tagName: string
   tagColor: string
@@ -467,10 +473,20 @@ export interface LineAccountQuota {
   remaining: number
 }
 
+export interface BroadcastAudienceMember {
+  conversationId: string
+  customerName: string
+  lastCustomerMessageAt?: string
+  eligible: boolean
+  hoursSinceLastMessage?: number
+}
+
 export const broadcastApi = {
   send: (data: {
     tagId: string;
-    lineAccountId: string;
+    lineAccountId?: string;
+    channelType?: BroadcastChannelType;
+    channelId?: string;
     message: string;
     imageUrl?: string;
     messageType?: "text" | "flex";
@@ -481,9 +497,11 @@ export const broadcastApi = {
       body: data,
     }),
 
-  getHistory: (params?: { lineAccountId?: string; limit?: number; offset?: number }) => {
+  getHistory: (params?: { lineAccountId?: string; channelType?: BroadcastChannelType; channelId?: string; limit?: number; offset?: number }) => {
     const query = new URLSearchParams()
     if (params?.lineAccountId) query.set("lineAccountId", params.lineAccountId)
+    if (params?.channelType) query.set("channelType", params.channelType)
+    if (params?.channelId) query.set("channelId", params.channelId)
     if (params?.limit) query.set("limit", params.limit.toString())
     if (params?.offset) query.set("offset", params.offset.toString())
     return request<{ history: BroadcastHistory[]; total: number; limit: number; offset: number }>(
@@ -492,6 +510,14 @@ export const broadcastApi = {
   },
 
   getQuotas: () => request<LineAccountQuota[]>("/api/broadcast/quotas"),
+
+  getAudience: (params: { tagId: string; channelType: BroadcastChannelType; channelId?: string }) => {
+    const query = new URLSearchParams()
+    query.set("tagId", params.tagId)
+    query.set("channelType", params.channelType)
+    if (params.channelId) query.set("channelId", params.channelId)
+    return request<{ members: BroadcastAudienceMember[] }>(`/api/broadcast/audience?${query.toString()}`)
+  },
 }
 
 // Admin API
