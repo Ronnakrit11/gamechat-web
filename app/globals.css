@@ -140,3 +140,105 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ───────────── Car / Garage UI ─────────────
+   Scoped design tokens for the showroom + service-bay pages.
+   `.car-ui` is toggled on <body> by <CarPage/> so portaled dialogs inherit it. */
+.car-ui {
+  --car-canvas: #f2f0ea;
+  --car-surface: #fbfaf6;
+  --car-raised: #ffffff;
+  --car-ink: #15171c;
+  --car-muted: #6a695f;
+  --car-line: #dedad0;
+  --car-line-soft: #e9e6dd;
+  --car-accent: #ee5410;
+  --car-accent-ink: #ffffff;
+  --car-grid: rgb(21 23 28 / 0.045);
+  --car-shadow: 0 1px 0 rgb(21 23 28 / 0.04), 0 10px 24px -14px rgb(21 23 28 / 0.22);
+  --car-plate-bg: #fffdf5;
+  --car-plate-ink: #1b1b1b;
+}
+.dark .car-ui {
+  --car-canvas: #0d0f12;
+  --car-surface: #14171b;
+  --car-raised: #1a1e23;
+  --car-ink: #ece9e1;
+  --car-muted: #8f8e85;
+  --car-line: #292d34;
+  --car-line-soft: #20242a;
+  --car-accent: #ff6a21;
+  --car-accent-ink: #1a0a02;
+  --car-grid: rgb(236 233 225 / 0.04);
+  --car-shadow: 0 1px 0 rgb(0 0 0 / 0.4), 0 14px 28px -16px rgb(0 0 0 / 0.7);
+  --car-plate-bg: #e9e4d2;
+  --car-plate-ink: #141414;
+}
+
+.car-ui .car-canvas {
+  background-color: var(--car-canvas);
+  background-image:
+    linear-gradient(var(--car-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--car-grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+  color: var(--car-ink);
+}
+.car-ui .car-display { font-family: var(--font-car-display), var(--font-car-body), sans-serif; letter-spacing: -0.01em; }
+.car-ui .car-body { font-family: var(--font-car-body), sans-serif; }
+.car-ui .car-mono { font-family: var(--font-car-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+body.car-ui { font-family: var(--font-car-body), sans-serif; }
+
+.car-ui .car-card {
+  background: var(--car-surface);
+  border: 1px solid var(--car-line);
+  border-radius: 14px;
+  box-shadow: var(--car-shadow);
+}
+.car-ui .car-hazard {
+  height: 6px;
+  background: repeating-linear-gradient(-45deg, var(--car-accent) 0 6px, var(--car-ink) 6px 12px);
+  border-radius: 1px;
+}
+
+/* semantic tones → pill, dot, bar */
+.car-ui [data-tone] { --tone: #8a8a80; }
+.car-ui [data-tone="green"] { --tone: oklch(0.62 0.16 150); }
+.car-ui [data-tone="amber"] { --tone: oklch(0.72 0.16 85); }
+.car-ui [data-tone="blue"] { --tone: oklch(0.6 0.16 250); }
+.car-ui [data-tone="orange"] { --tone: oklch(0.67 0.19 50); }
+.car-ui [data-tone="violet"] { --tone: oklch(0.58 0.19 295); }
+.car-ui [data-tone="red"] { --tone: oklch(0.6 0.22 25); }
+.car-ui [data-tone="teal"] { --tone: oklch(0.63 0.11 195); }
+.car-ui .car-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px 3px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap;
+  color: color-mix(in oklab, var(--tone) 72%, var(--car-ink));
+  background: color-mix(in oklab, var(--tone) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 28%, transparent);
+}
+.car-ui .car-pill::before {
+  content: ""; width: 6px; height: 6px; border-radius: 99px; background: var(--tone);
+}
+.car-ui .car-tone-text { color: color-mix(in oklab, var(--tone) 78%, var(--car-ink)); }
+.car-ui .car-tone-bg { background: var(--tone); }
+
+/* Thai-style licence plate */
+.car-ui .car-plate {
+  display: inline-block; padding: 2px 9px; border-radius: 6px;
+  background: var(--car-plate-bg); color: var(--car-plate-ink);
+  border: 1.5px solid var(--car-plate-ink);
+  box-shadow: inset 0 0 0 1.5px var(--car-plate-bg), inset 0 0 0 2.5px color-mix(in oklab, var(--car-plate-ink) 35%, transparent);
+  font-weight: 600; font-size: 13px; letter-spacing: 0.04em; white-space: nowrap;
+}
+.car-ui .car-plate[data-empty="true"] { opacity: .45; border-style: dashed; box-shadow: none; }
+
+/* staggered entrance */
+@keyframes car-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.car-ui .car-rise { animation: car-rise .5s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes car-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.car-ui .car-grow { transform-origin: left; animation: car-grow .8s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 60ms + 150ms); }
+@media (prefers-reduced-motion: reduce) {
+  .car-ui .car-rise, .car-ui .car-grow { animation: none; }
+}

@@ -1,26 +1,24 @@
 "use client"
 
 import * as React from "react"
-import { Plus } from "lucide-react"
+import { Plus, CalendarDays, Check, X, KeyRound, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from "@/components/ui/breadcrumb"
-import { Separator } from "@/components/ui/separator"
-import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { carBookingApi, carApi, carCustomerApi, type CarBooking, type Car, type CarCustomer } from "@/lib/api"
+import { thb, dateShort } from "@/lib/car-format"
+import { CarPage, ConfirmDialog, EmptyState, Field, FilterTabs, StatusPill, CardGridSkeleton, accentBtn, type Tone } from "@/components/car/kit"
 
-const statusMap: Record<string, { label: string; color: string }> = {
-  pending: { label: "รอดำเนินการ", color: "bg-yellow-100 text-yellow-700" },
-  confirmed: { label: "ยืนยันแล้ว", color: "bg-blue-100 text-blue-700" },
-  completed: { label: "เสร็จสิ้น", color: "bg-green-100 text-green-700" },
-  cancelled: { label: "ยกเลิก", color: "bg-red-100 text-red-700" },
+const statusMap: Record<string, { label: string; tone: Tone }> = {
+  pending: { label: "รอดำเนินการ", tone: "amber" },
+  confirmed: { label: "ยืนยันแล้ว", tone: "blue" },
+  completed: { label: "เสร็จสิ้น", tone: "green" },
+  cancelled: { label: "ยกเลิก", tone: "red" },
 }
+const emptyForm = { carId: "", customerId: "", deposit: "", totalPrice: "", notes: "" }
 
 export default function CarBookingsPage() {
   const [bookings, setBookings] = React.useState<CarBooking[]>([])
@@ -28,25 +26,21 @@ export default function CarBookingsPage() {
   const [customers, setCustomers] = React.useState<CarCustomer[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [showDialog, setShowDialog] = React.useState(false)
+  const [cancelling, setCancelling] = React.useState<CarBooking | null>(null)
   const [filterStatus, setFilterStatus] = React.useState("all")
-  const [form, setForm] = React.useState({ carId: "", customerId: "", deposit: "", totalPrice: "", notes: "" })
+  const [form, setForm] = React.useState(emptyForm)
 
   const fetchData = async () => {
     setIsLoading(true)
-    const [bRes, cRes, cuRes] = await Promise.all([
-      carBookingApi.list({ status: filterStatus !== "all" ? filterStatus : undefined }),
-      carApi.list({ status: "available" }),
-      carCustomerApi.list(),
-    ])
+    const [bRes, cRes, cuRes] = await Promise.all([carBookingApi.list(), carApi.list({ status: "available" }), carCustomerApi.list()])
     if (bRes.data) setBookings(bRes.data)
     if (cRes.data) setCars(cRes.data)
     if (cuRes.data) setCustomers(cuRes.data)
     setIsLoading(false)
   }
-  React.useEffect(() => { fetchData() }, [filterStatus])
+  React.useEffect(() => { fetchData() }, [])
 
-  const handleCreate = () => { setForm({ carId: "", customerId: "", deposit: "", totalPrice: "", notes: "" }); setShowDialog(true) }
-
+  const handleCreate = () => { setForm(emptyForm); setShowDialog(true) }
   const handleCarSelect = (carId: string) => {
     const c = cars.find(x => x.id === carId)
     setForm({ ...form, carId, totalPrice: c ? c.sellingPrice.toString() : form.totalPrice })
@@ -66,92 +60,124 @@ export default function CarBookingsPage() {
     toast.success("อัปเดตสถานะสำเร็จ"); fetchData()
   }
 
-  const formatPrice = (p: number) => new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" }).format(p)
-  const formatDate = (d: string | null) => {
-    if (!d) return "-"
-    try { return new Date(d).toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric" }) } catch { return d }
-  }
+  const counts = bookings.reduce<Record<string, number>>((m, b) => (m[b.status] = (m[b.status] || 0) + 1, m), {})
+  const shown = filterStatus === "all" ? bookings : bookings.filter(b => b.status === filterStatus)
+  const dep = parseFloat(form.deposit) || 0
+  const tot = parseFloat(form.totalPrice) || 0
+  const open = bookings.filter(b => b.status === "pending" || b.status === "confirmed")
+  const openDeposit = open.reduce((s, b) => s + b.deposit, 0)
 
   return (
-    <>
-      <header className="bg-background sticky top-0 flex shrink-0 items-center gap-2 border-b p-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-        <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbPage>จองรถ</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
-      </header>
-      <div className="flex-1 p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">จองรถ</h1>
-          <Button onClick={handleCreate}><Plus className="h-4 w-4 mr-2" /> จองรถ</Button>
-        </div>
-        <div className="flex gap-2">
-          <Button variant={filterStatus === "all" ? "default" : "outline"} size="sm" onClick={() => setFilterStatus("all")}>ทั้งหมด</Button>
-          {Object.entries(statusMap).map(([k, v]) => <Button key={k} variant={filterStatus === k ? "default" : "outline"} size="sm" onClick={() => setFilterStatus(k)}>{v.label}</Button>)}
-        </div>
-        {isLoading ? <div className="text-center py-12 text-muted-foreground">กำลังโหลด...</div> : bookings.length === 0 ? <div className="text-center py-12 text-muted-foreground">ไม่มีรายการจอง</div> : (
-          <div className="border rounded-lg overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50"><tr><th className="text-left p-3">เลขที่</th><th className="text-left p-3">รถ</th><th className="text-left p-3">ลูกค้า</th><th className="text-right p-3">มัดจำ</th><th className="text-right p-3">ราคา</th><th className="text-center p-3">สถานะ</th><th className="text-left p-3">วันที่</th><th className="text-right p-3">จัดการ</th></tr></thead>
-              <tbody>
-                {bookings.map(b => (
-                  <tr key={b.id} className="border-t hover:bg-muted/30">
-                    <td className="p-3 font-mono text-xs">{b.bookingNumber}</td>
-                    <td className="p-3 font-medium">{b.carName || "-"}</td>
-                    <td className="p-3">{b.customerName || "-"}</td>
-                    <td className="p-3 text-right">{formatPrice(b.deposit)}</td>
-                    <td className="p-3 text-right font-bold">{formatPrice(b.totalPrice)}</td>
-                    <td className="p-3 text-center"><Badge className={statusMap[b.status]?.color || ""}>{statusMap[b.status]?.label || b.status}</Badge></td>
-                    <td className="p-3 text-xs text-muted-foreground">{formatDate(b.createdAt)}</td>
-                    <td className="p-3 text-right">
+    <CarPage
+      crumb="จองรถ"
+      kicker={isLoading ? "การจอง" : `ค้างอยู่ ${open.length} · มัดจำรวม ${thb(openDeposit)}`}
+      title="จองรถ"
+      subtitle="ติดตามใบจองตั้งแต่รับมัดจำจนส่งมอบรถ"
+      actions={<Button className={accentBtn} onClick={handleCreate}><Plus className="size-4" /> จองรถ</Button>}
+    >
+      <FilterTabs value={filterStatus} onChange={setFilterStatus} options={[
+        { value: "all", label: "ทั้งหมด", count: bookings.length },
+        ...Object.entries(statusMap).map(([k, v]) => ({ value: k, label: v.label, count: counts[k] || 0, tone: v.tone })),
+      ]} />
+
+      {isLoading ? <CardGridSkeleton count={4} className="xl:grid-cols-2" /> : shown.length === 0 ? (
+        <EmptyState icon={<CalendarDays />} title="ไม่มีรายการจอง" hint={bookings.length ? "ไม่มีใบจองในสถานะนี้" : "สร้างใบจองใบแรกเมื่อลูกค้าวางมัดจำ"}
+          action={!bookings.length && <Button className={accentBtn} onClick={handleCreate}><Plus className="size-4" /> จองรถ</Button>} />
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {shown.map((b, i) => {
+            const st = statusMap[b.status] || { label: b.status, tone: "slate" as Tone }
+            const paid = b.totalPrice > 0 ? Math.min((b.deposit / b.totalPrice) * 100, 100) : 0
+            return (
+              <article key={b.id} data-tone={st.tone} style={{ ["--i" as string]: Math.min(i, 10) }}
+                className="car-card car-rise relative flex flex-col overflow-hidden sm:flex-row">
+                {/* ticket stub */}
+                <div className="car-tone-bg flex shrink-0 items-center justify-between gap-2 px-4 py-2 text-[color:var(--car-accent-ink)] sm:w-28 sm:flex-col sm:justify-center sm:py-4" style={{ color: "#fff" }}>
+                  <CalendarDays className="size-5 opacity-80" />
+                  <span className="car-mono text-[11px] font-semibold tracking-wider sm:[writing-mode:vertical-rl] sm:rotate-180">{b.bookingNumber}</span>
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:border-l-2 sm:border-dashed" style={{ borderColor: "var(--car-line)" }}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="car-display truncate text-lg font-semibold leading-tight">{b.carName || "ไม่ระบุรถ"}</h3>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-sm" style={{ color: "var(--car-muted)" }}><User className="size-3.5" />{b.customerName || "ไม่ระบุลูกค้า"}</p>
+                    </div>
+                    <StatusPill tone={st.tone}>{st.label}</StatusPill>
+                  </div>
+                  <div>
+                    <div className="flex items-baseline justify-between text-xs" style={{ color: "var(--car-muted)" }}>
+                      <span>มัดจำ <b className="car-mono text-sm" style={{ color: "var(--car-ink)" }}>{thb(b.deposit)}</b></span>
+                      <span>ราคารวม <b className="car-mono text-sm" style={{ color: "var(--car-ink)" }}>{thb(b.totalPrice)}</b></span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--car-line)" }} role="meter" aria-valuenow={Math.round(paid)} aria-valuemin={0} aria-valuemax={100} aria-label="สัดส่วนมัดจำ">
+                      <div className="car-tone-bg car-grow h-full rounded-full" style={{ width: `${paid}%` }} />
+                    </div>
+                    <p className="mt-1 text-[11px]" style={{ color: "var(--car-muted)" }}>คงเหลือ <span className="car-mono">{thb(Math.max(b.totalPrice - b.deposit, 0))}</span> · จองเมื่อ {dateShort(b.createdAt)}</p>
+                  </div>
+                  {(b.status === "pending" || b.status === "confirmed") && (
+                    <div className="mt-auto flex flex-wrap justify-end gap-2 border-t pt-3" style={{ borderColor: "var(--car-line-soft)" }}>
                       {b.status === "pending" && <>
-                        <Button variant="outline" size="sm" className="mr-1" onClick={() => handleStatusChange(b.id, "confirmed")}>ยืนยัน</Button>
-                        <Button variant="outline" size="sm" onClick={() => handleStatusChange(b.id, "cancelled")}>ยกเลิก</Button>
+                        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setCancelling(b)}><X className="size-4" /> ยกเลิก</Button>
+                        <Button size="sm" className="rounded-full" onClick={() => handleStatusChange(b.id, "confirmed")}><Check className="size-4" /> ยืนยันการจอง</Button>
                       </>}
-                      {b.status === "confirmed" && <Button variant="default" size="sm" onClick={() => handleStatusChange(b.id, "completed")}>ส่งมอบแล้ว</Button>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                      {b.status === "confirmed" && <>
+                        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setCancelling(b)}><X className="size-4" /> ยกเลิก</Button>
+                        <Button size="sm" className={accentBtn + " h-8 px-4"} onClick={() => handleStatusChange(b.id, "completed")}><KeyRound className="size-4" /> ส่งมอบรถแล้ว</Button>
+                      </>}
+                    </div>
+                  )}
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
+
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>จองรถ</DialogTitle></DialogHeader>
+        <DialogContent className="car-body">
+          <DialogHeader><DialogTitle className="car-display text-xl">จองรถ</DialogTitle></DialogHeader>
           <div className="space-y-4">
-            <div>
-              <Label>รถ *</Label>
+            <Field label="รถ" required>
               <Select value={form.carId || "none"} onValueChange={handleCarSelect}>
-                <SelectTrigger><SelectValue placeholder="เลือกรถ" /></SelectTrigger>
+                <SelectTrigger className="w-full"><SelectValue placeholder="เลือกรถ" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">เลือกรถ</SelectItem>
                   {cars.map(c => <SelectItem key={c.id} value={c.id}>{c.brand} {c.model} ({c.year}) — {c.licensePlate || "ไม่มีทะเบียน"}</SelectItem>)}
                 </SelectContent>
               </Select>
-            </div>
-            <div>
-              <Label>ลูกค้า *</Label>
+              {cars.length === 0 && <p className="text-xs text-destructive">ไม่มีรถสถานะ “พร้อมขาย” ให้จอง</p>}
+            </Field>
+            <Field label="ลูกค้า" required>
               <Select value={form.customerId || "none"} onValueChange={v => setForm({ ...form, customerId: v })}>
-                <SelectTrigger><SelectValue placeholder="เลือกลูกค้า" /></SelectTrigger>
+                <SelectTrigger className="w-full"><SelectValue placeholder="เลือกลูกค้า" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">เลือกลูกค้า</SelectItem>
                   {customers.map(c => <SelectItem key={c.id} value={c.id}>{c.firstName} {c.lastName} {c.phone ? `(${c.phone})` : ""}</SelectItem>)}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
             <div className="grid grid-cols-2 gap-4">
-              <div><Label>มัดจำ (บาท)</Label><Input type="number" value={form.deposit} onChange={e => setForm({ ...form, deposit: e.target.value })} /></div>
-              <div><Label>ราคารวม (บาท)</Label><Input type="number" value={form.totalPrice} onChange={e => setForm({ ...form, totalPrice: e.target.value })} /></div>
+              <Field label="มัดจำ (บาท)"><Input type="number" value={form.deposit} onChange={e => setForm({ ...form, deposit: e.target.value })} /></Field>
+              <Field label="ราคารวม (บาท)"><Input type="number" value={form.totalPrice} onChange={e => setForm({ ...form, totalPrice: e.target.value })} /></Field>
             </div>
-            <div><Label>หมายเหตุ</Label><Textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2} /></div>
+            {tot > 0 && (
+              <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm" style={{ background: "var(--car-line-soft)" }}>
+                <span style={{ color: "var(--car-muted)" }}>ยอดคงเหลือที่ต้องชำระ</span>
+                <b className={`car-mono ${dep > tot ? "text-destructive" : ""}`}>{thb(tot - dep)}</b>
+              </div>
+            )}
+            <Field label="หมายเหตุ"><Textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2} /></Field>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDialog(false)}>ยกเลิก</Button>
-            <Button onClick={handleSave}>จองรถ</Button>
+            <Button className={accentBtn} onClick={handleSave}>จองรถ</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+
+      <ConfirmDialog open={!!cancelling} onOpenChange={o => !o && setCancelling(null)} confirmLabel="ยกเลิกการจอง"
+        title={`ยกเลิกใบจอง ${cancelling?.bookingNumber ?? ""} ?`} description="สถานะจะถูกเปลี่ยนเป็น “ยกเลิก”"
+        onConfirm={async () => { if (cancelling) await handleStatusChange(cancelling.id, "cancelled") }} />
+    </CarPage>
   )
 }
