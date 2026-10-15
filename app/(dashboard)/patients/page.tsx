@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Plus, Pencil, Trash2, MoreHorizontal, Search, Users, Phone, Mail, AlertTriangle, Eye, CreditCard, Loader2, Wifi, WifiOff } from "lucide-react"
+import { Plus, Pencil, Trash2, MoreHorizontal, Search, Users, Phone, Mail, AlertTriangle, Eye, CreditCard, Loader2, Wifi, WifiOff, Upload } from "lucide-react"
 import { io, type Socket } from "socket.io-client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -28,6 +28,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { patientApi, type Patient } from "@/lib/api"
+import { PatientImportDialog } from "@/components/patient-import-dialog"
 
 export default function PatientsPage() {
   const router = useRouter()
@@ -36,6 +37,7 @@ export default function PatientsPage() {
   const [isLoading, setIsLoading] = React.useState(true)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false)
+  const [isImportOpen, setIsImportOpen] = React.useState(false)
   const [editingPatient, setEditingPatient] = React.useState<Patient | null>(null)
   const [deletingPatient, setDeletingPatient] = React.useState<Patient | null>(null)
   const [isSaving, setIsSaving] = React.useState(false)
@@ -244,10 +246,16 @@ export default function PatientsPage() {
             <h1 className="text-2xl font-bold">ทะเบียนคนไข้</h1>
             <p className="text-muted-foreground">จัดการข้อมูลคนไข้ทั้งหมด</p>
           </div>
-          <Button onClick={openCreateDialog}>
-            <Plus className="h-4 w-4 mr-2" />
-            เพิ่มคนไข้
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => setIsImportOpen(true)}>
+              <Upload className="h-4 w-4 mr-2" />
+              นำเข้าคนไข้
+            </Button>
+            <Button onClick={openCreateDialog}>
+              <Plus className="h-4 w-4 mr-2" />
+              เพิ่มคนไข้
+            </Button>
+          </div>
         </div>
 
         <div className="flex gap-2 max-w-md">
@@ -443,6 +451,13 @@ export default function PatientsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PatientImportDialog
+        open={isImportOpen}
+        onOpenChange={setIsImportOpen}
+        existingPatients={patients}
+        onImported={fetchPatients}
+      />
 
       {/* Delete Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
