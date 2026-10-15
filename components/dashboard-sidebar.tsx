@@ -395,12 +395,12 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton size="lg" asChild>
+              <SidebarMenuButton size="lg" className="h-16" asChild>
                 <Link href="/platform-accounts">
                   <img
-                    src="/logochathub.png"
+                    src="/logochathub-cropped.png"
                     alt="Chat Hub"
-                    className="size-8 rounded-lg object-contain"
+                    className="size-12 shrink-0 rounded-lg bg-white p-1 object-contain"
                   />
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-semibold">Chat Hub</span>
@@ -448,12 +448,12 @@ export function DashboardSidebar({ ...props }: React.ComponentProps<typeof Sideb
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
+            <SidebarMenuButton size="lg" className="h-16" asChild>
               <Link href="/inbox">
                 <img
-                  src="/logochathub.png"
+                  src="/logochathub-cropped.png"
                   alt="Chat Hub"
-                  className="size-8 rounded-lg object-contain"
+                  className="size-12 shrink-0 rounded-lg bg-white p-1 object-contain"
                 />
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">Chat Hub</span>
