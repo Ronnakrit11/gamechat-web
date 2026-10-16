@@ -482,7 +482,7 @@ export default function PatientDetailPage() {
         </Breadcrumb>
       </header>
 
-      <div className="flex-1 p-6 space-y-6">
+      <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
         {/* Patient Header */}
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-4">
