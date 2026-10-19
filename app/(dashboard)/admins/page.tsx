@@ -60,7 +60,9 @@ const ROLE_LABELS: Record<AdminRole, string> = {
 // "ข้อความ" (inbox) is always available to a signed-in admin, and "จัดการระบบ"
 // is reserved for the primary owner, so neither is offered for selection.
 const ALWAYS_ON_URLS = ["/inbox"]
-const GRANTABLE_SECTIONS = navSections.filter((s) => s.label !== "จัดการระบบ")
+// Verticals this clinic doesn't use are not offered when granting menu access.
+const HIDDEN_SECTIONS = ["จัดการระบบ", "สปา / นวด", "แพทย์แผนไทย", "โชว์รูม / ศูนย์ซ่อม", "API Integration"]
+const GRANTABLE_SECTIONS = navSections.filter((s) => !HIDDEN_SECTIONS.includes(s.label))
 const ALL_GRANTABLE_URLS = GRANTABLE_SECTIONS.flatMap((s) => s.items.map((i) => i.url))
 // Default for a new admin, matching the previous behaviour (inbox + broadcast).
 const DEFAULT_MENUS = ["/inbox", "/broadcast"]
