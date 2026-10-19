@@ -92,14 +92,38 @@ export const navSections: NavSection[] = [
     label: "คลินิก",
     items: [
       { title: "แดชบอร์ดคลินิก", url: "/clinic", icon: Activity, ownerOnly: true },
-      { title: "สาขาคลินิก", url: "/clinics", icon: Building2, ownerOnly: true },
-      { title: "ทะเบียนคนไข้", url: "/patients", icon: Users, ownerOnly: true },
       { title: "นัดหมาย", url: "/appointments", icon: CalendarDays, ownerOnly: true },
-      { title: "แพทย์", url: "/doctors", icon: Stethoscope, ownerOnly: true },
-      { title: "ห้องตรวจ", url: "/examination-rooms", icon: DoorOpen, ownerOnly: true },
-      { title: "บริการ/หัตถการ", url: "/clinic-services", icon: Briefcase, ownerOnly: true },
-      { title: "คลังยา", url: "/medications", icon: Pill, ownerOnly: true },
       { title: "OPD วันนี้", url: "/opd-visits", icon: FileText, ownerOnly: true },
+      { title: "ทะเบียนคนไข้", url: "/patients", icon: Users, ownerOnly: true },
+    ],
+  },
+  {
+    label: "คอร์ส & ค่ามือ",
+    items: [
+      { title: "ซื้อ/ใช้คอร์ส", url: "/course-purchases", icon: Receipt, ownerOnly: true },
+      { title: "สรุปค่ามือหมอ", url: "/doctor-fees", icon: Wallet, ownerOnly: true },
+    ],
+  },
+  {
+    label: "ERP",
+    items: [
+      { title: "ERP Dashboard", url: "/erp-dashboard", icon: Activity, ownerOnly: true },
+      { title: "ชำระเงิน", url: "/erp-payments", icon: CreditCard, ownerOnly: true },
+      { title: "สรุปยอดรายวัน", url: "/erp-settlement", icon: Wallet, ownerOnly: true },
+      { title: "รายรับ-รายจ่าย", url: "/erp-finance", icon: Receipt, ownerOnly: true },
+      { title: "บัญชีธนาคาร", url: "/erp-bank-accounts", icon: Landmark, ownerOnly: true },
+      { title: "หมวดหมู่การเงิน", url: "/erp-categories", icon: BookOpen, ownerOnly: true },
+    ],
+  },
+  {
+    label: "ตั้งค่าคลินิก",
+    items: [
+      { title: "แพทย์", url: "/doctors", icon: Stethoscope, ownerOnly: true },
+      { title: "บริการ/หัตถการ", url: "/clinic-services", icon: Briefcase, ownerOnly: true },
+      { title: "คอร์ส/Bundle", url: "/course-bundles", icon: Briefcase, ownerOnly: true },
+      { title: "คลังยา", url: "/medications", icon: Pill, ownerOnly: true },
+      { title: "ห้องตรวจ", url: "/examination-rooms", icon: DoorOpen, ownerOnly: true },
+      { title: "สาขาคลินิก", url: "/clinics", icon: Building2, ownerOnly: true },
       { title: "ตั้งค่าฟอร์ม", url: "/form-settings", icon: ClipboardEdit, ownerOnly: true },
     ],
   },
@@ -137,17 +161,6 @@ export const navSections: NavSection[] = [
     ],
   },
   {
-    label: "ERP",
-    items: [
-      { title: "ERP Dashboard", url: "/erp-dashboard", icon: Activity, ownerOnly: true },
-      { title: "รายรับ-รายจ่าย", url: "/erp-finance", icon: Receipt, ownerOnly: true },
-      { title: "ชำระเงิน", url: "/erp-payments", icon: CreditCard, ownerOnly: true },
-      { title: "สรุปยอดรายวัน", url: "/erp-settlement", icon: Wallet, ownerOnly: true },
-      { title: "บัญชีธนาคาร", url: "/erp-bank-accounts", icon: Landmark, ownerOnly: true },
-      { title: "หมวดหมู่การเงิน", url: "/erp-categories", icon: BookOpen, ownerOnly: true },
-    ],
-  },
-  {
     label: "คลังสินค้า",
     items: [
       { title: "คลัง Dashboard", url: "/inv-dashboard", icon: BarChart3, ownerOnly: true },
@@ -161,14 +174,6 @@ export const navSections: NavSection[] = [
     items: [
       { title: "ลูกค้า CRM", url: "/crm-customers", icon: Users, ownerOnly: true },
       { title: "Loyalty แต้มสะสม", url: "/crm-loyalty", icon: Star, ownerOnly: true },
-    ],
-  },
-  {
-    label: "คอร์ส & ค่ามือ",
-    items: [
-      { title: "คอร์ส/Bundle", url: "/course-bundles", icon: Briefcase, ownerOnly: true },
-      { title: "ซื้อ/ใช้คอร์ส", url: "/course-purchases", icon: Receipt, ownerOnly: true },
-      { title: "สรุปค่ามือหมอ", url: "/doctor-fees", icon: Wallet, ownerOnly: true },
     ],
   },
   {

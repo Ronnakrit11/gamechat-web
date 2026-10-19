@@ -127,7 +127,7 @@ export default function ClinicDashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{formatPrice(dashStats?.todayRevenue || 0)}</div>
-                  <p className="text-xs text-muted-foreground">จากใบแจ้งหนี้</p>
+                  <p className="text-xs text-muted-foreground">เงินที่รับจริง (ตรงกับ ERP)</p>
                 </CardContent>
               </Card>
               <Card>
@@ -137,7 +137,20 @@ export default function ClinicDashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{formatPrice(dashStats?.monthRevenue || 0)}</div>
-                  <p className="text-xs text-muted-foreground">สะสม</p>
+                  <p className="text-xs text-muted-foreground">
+                    คอร์ส {formatPrice(dashStats?.monthCourseRevenue || 0)} · หัตถการ {formatPrice(dashStats?.monthTreatmentRevenue || 0)}
+                    {(dashStats?.monthOtherRevenue || 0) > 0 && <> · อื่นๆ {formatPrice(dashStats?.monthOtherRevenue || 0)}</>}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-xs font-medium">ค่ามือหมอค้างจ่าย</CardTitle>
+                  <Stethoscope className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className={`text-2xl font-bold ${(dashStats?.pendingDoctorFee || 0) > 0 ? "text-orange-500" : ""}`}>{formatPrice(dashStats?.pendingDoctorFee || 0)}</div>
+                  <p className="text-xs text-muted-foreground">จ่ายแล้วเดือนนี้ {formatPrice(dashStats?.monthDoctorFeePaid || 0)}</p>
                 </CardContent>
               </Card>
               <Card>

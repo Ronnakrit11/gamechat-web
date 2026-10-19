@@ -1776,6 +1776,13 @@ export interface DashboardStats {
   popularServices: PopularService[]
   todayRevenue: number
   monthRevenue: number
+  // Month income by source (from the ERP ledger)
+  monthCourseRevenue: number
+  monthTreatmentRevenue: number
+  monthOtherRevenue: number
+  // Doctor fees earned but not yet paid out / paid out this month
+  pendingDoctorFee: number
+  monthDoctorFeePaid: number
   totalPatients: number
   activeDoctors: number
 }
@@ -2805,6 +2812,7 @@ export interface CourseUsageLog {
   patientId: string
   patientName?: string
   doctorFee: number
+  feeStatus?: "pending" | "paid"
   notes: string
   usedAt: string
   createdBy: string
@@ -2815,6 +2823,8 @@ export interface DoctorFeeSummary {
   doctorId: string
   doctorName: string
   totalFee: number
+  pendingFee: number
+  paidFee: number
   totalSession: number
 }
 
@@ -2839,7 +2849,7 @@ export const coursePurchaseApi = {
     return request<CoursePurchase[]>(`/api/course-purchases${q ? "?" + q : ""}`)
   },
   get: (id: string) => request<CoursePurchase>(`/api/course-purchases/${id}`),
-  create: (data: { bundleId: string; patientId: string; pricePaid: number; totalSessions: number; notes?: string }) =>
+  create: (data: { bundleId: string; patientId: string; pricePaid: number; totalSessions: number; notes?: string; paymentMethod?: string; bankAccountId?: string }) =>
     request<CoursePurchase>("/api/course-purchases", { method: "POST", body: data }),
   use: (id: string, data: { bundleItemId: string; doctorId?: string; notes?: string }) =>
     request<CourseUsageLog>(`/api/course-purchases/${id}/use`, { method: "POST", body: data }),
@@ -2864,6 +2874,9 @@ export const doctorFeeApi = {
     const q = query.toString()
     return request<DoctorFeeSummary[]>(`/api/doctor-fees/summary${q ? "?" + q : ""}`)
   },
+  // Settle all pending fees of one doctor in the period; books an expense in ERP.
+  pay: (data: { doctorId: string; dateFrom?: string; dateTo?: string }) =>
+    request<{ success: boolean; paid: number }>("/api/doctor-fees/pay", { method: "POST", body: data }),
 }
 
 // =============================================
@@ -3116,7 +3129,8 @@ export const opdVisitApi = {
   update: (id: string, data: any) => request<OPDVisit>(`/api/opd-visits/${id}`, { method: "PUT", body: data }),
   delete: (id: string) => request<void>(`/api/opd-visits/${id}`, { method: "DELETE" }),
   updateStatus: (id: string, status: string) => request<void>(`/api/opd-visits/${id}/status`, { method: "PUT", body: { status } }),
-  complete: (id: string) => request<{ success: boolean; doctorFee: number }>(`/api/opd-visits/${id}/complete`, { method: "POST" }),
+  complete: (id: string, data?: { paymentMethod?: string; bankAccountId?: string }) =>
+    request<{ success: boolean; doctorFee: number }>(`/api/opd-visits/${id}/complete`, { method: "POST", body: data }),
   listServices: (id: string) => request<OPDVisitServiceItem[]>(`/api/opd-visits/${id}/services`),
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   addService: (id: string, data: any) => request<OPDVisitServiceItem>(`/api/opd-visits/${id}/services`, { method: "POST", body: data }),
@@ -3140,6 +3154,25 @@ export const faceChartApi = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   update: (visitId: string, chartId: string, data: any) => request<FaceChart>(`/api/opd-visits/${visitId}/face-charts/${chartId}`, { method: "PUT", body: data }),
   delete: (visitId: string, chartId: string) => request<void>(`/api/opd-visits/${visitId}/face-charts/${chartId}`, { method: "DELETE" }),
+}
+
+export interface VisitPhoto {
+  id: string
+  visitId: string
+  patientId: string
+  phase: "before" | "after"
+  url: string
+  caption: string
+  createdBy: string
+  createdAt: string
+}
+
+export const visitPhotoApi = {
+  list: (visitId: string) => request<VisitPhoto[]>(`/api/opd-visits/${visitId}/photos`),
+  create: (visitId: string, data: { phase: "before" | "after"; url: string; caption?: string }) =>
+    request<VisitPhoto>(`/api/opd-visits/${visitId}/photos`, { method: "POST", body: data }),
+  delete: (visitId: string, photoId: string) =>
+    request<void>(`/api/opd-visits/${visitId}/photos/${photoId}`, { method: "DELETE" }),
 }
 
 // =============================================

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { PAYMENT_METHODS } from "@/lib/payment-methods"
 import { Plus, Play, Eye, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -45,7 +46,7 @@ export default function CoursePurchasesPage() {
   const [usageLogs, setUsageLogs] = React.useState<CourseUsageLog[]>([])
   const [filterStatus, setFilterStatus] = React.useState("all")
 
-  const [createForm, setCreateForm] = React.useState({ bundleId: "", patientId: "", pricePaid: "", notes: "" })
+  const [createForm, setCreateForm] = React.useState({ bundleId: "", patientId: "", pricePaid: "", notes: "", paymentMethod: "cash" })
   const [useForm, setUseForm] = React.useState({ bundleItemId: "", doctorId: "", notes: "" })
 
   const fetchData = async () => {
@@ -66,7 +67,7 @@ export default function CoursePurchasesPage() {
   React.useEffect(() => { fetchData() }, [filterStatus])
 
   const handleCreate = () => {
-    setCreateForm({ bundleId: "", patientId: "", pricePaid: "", notes: "" })
+    setCreateForm({ bundleId: "", patientId: "", pricePaid: "", notes: "", paymentMethod: "cash" })
     setShowCreateDialog(true)
   }
 
@@ -86,6 +87,7 @@ export default function CoursePurchasesPage() {
       pricePaid: parseFloat(createForm.pricePaid) || 0,
       totalSessions: bundle?.totalSessions || 0,
       notes: createForm.notes,
+      paymentMethod: createForm.paymentMethod,
     })
     if (res.error) { toast.error("ซื้อคอร์สไม่สำเร็จ: " + res.error); return }
     toast.success("ซื้อคอร์สสำเร็จ")
@@ -245,6 +247,16 @@ export default function CoursePurchasesPage() {
             <div>
               <Label>ราคาที่จ่าย (บาท)</Label>
               <Input type="number" value={createForm.pricePaid} onChange={(e) => setCreateForm({ ...createForm, pricePaid: e.target.value })} />
+            </div>
+            <div>
+              <Label>วิธีชำระเงิน</Label>
+              <Select value={createForm.paymentMethod} onValueChange={(v) => setCreateForm({ ...createForm, paymentMethod: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {PAYMENT_METHODS.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">ระบบจะบันทึกเป็นรายรับใน ERP ทันที</p>
             </div>
             <div>
               <Label>หมายเหตุ</Label>

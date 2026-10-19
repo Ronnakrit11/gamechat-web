@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Search, Download, Users, Banknote, CalendarDays } from "lucide-react"
+import { Users, CalendarDays } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -15,6 +15,9 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog"
 import { toast } from "sonner"
 import {
   doctorFeeApi, courseUsageLogApi, doctorApi,
@@ -62,7 +65,23 @@ export default function DoctorFeesPage() {
     try { return new Date(d).toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) } catch { return d }
   }
 
+  const [payTarget, setPayTarget] = React.useState<DoctorFeeSummary | null>(null)
+  const [isPaying, setIsPaying] = React.useState(false)
+
+  const handlePay = async () => {
+    if (!payTarget) return
+    setIsPaying(true)
+    const res = await doctorFeeApi.pay({ doctorId: payTarget.doctorId, dateFrom, dateTo })
+    setIsPaying(false)
+    if (res.error) { toast.error("บันทึกการจ่ายไม่สำเร็จ: " + res.error); return }
+    toast.success(`จ่ายค่ามือ ${payTarget.doctorName} ${formatPrice(res.data?.paid || 0)} และบันทึกเป็นรายจ่ายใน ERP แล้ว`)
+    setPayTarget(null)
+    fetchData()
+  }
+
   const totalFee = summaries.reduce((s, x) => s + x.totalFee, 0)
+  const totalPending = summaries.reduce((s, x) => s + x.pendingFee, 0)
+  const totalPaid = summaries.reduce((s, x) => s + x.paidFee, 0)
   const totalSessions = summaries.reduce((s, x) => s + x.totalSession, 0)
 
   return (
@@ -77,7 +96,7 @@ export default function DoctorFeesPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">สรุปค่ามือหมอ</h1>
-            <p className="text-muted-foreground">ค่ามือจากการใช้คอร์ส/Bundle</p>
+            <p className="text-muted-foreground">ค่ามือที่เกิดจากการตัดคอร์ส และการปิด Visit — ค้างจ่ายทันทีที่เกิด กดจ่ายรอบเดือนเพื่อบันทึกเป็นรายจ่ายใน ERP</p>
           </div>
         </div>
 
@@ -104,11 +123,23 @@ export default function DoctorFeesPage() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <Card>
             <CardContent className="p-4 text-center">
               <p className="text-xs text-muted-foreground">ค่ามือรวม</p>
-              <p className="text-2xl font-bold text-orange-600">{formatPrice(totalFee)}</p>
+              <p className="text-2xl font-bold">{formatPrice(totalFee)}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4 text-center">
+              <p className="text-xs text-muted-foreground">ค้างจ่าย</p>
+              <p className="text-2xl font-bold text-orange-600">{formatPrice(totalPending)}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4 text-center">
+              <p className="text-xs text-muted-foreground">จ่ายแล้ว</p>
+              <p className="text-2xl font-bold text-emerald-600">{formatPrice(totalPaid)}</p>
             </CardContent>
           </Card>
           <Card>
@@ -148,7 +179,9 @@ export default function DoctorFeesPage() {
                     <th className="text-left p-3">หมอ</th>
                     <th className="text-right p-3">จำนวน Session</th>
                     <th className="text-right p-3">ค่ามือรวม</th>
-                    <th className="text-right p-3">เฉลี่ย/ครั้ง</th>
+                    <th className="text-right p-3">ค้างจ่าย</th>
+                    <th className="text-right p-3">จ่ายแล้ว</th>
+                    <th className="p-3 w-[120px]"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -156,19 +189,23 @@ export default function DoctorFeesPage() {
                     <tr key={s.doctorId} className="border-t hover:bg-muted/30">
                       <td className="p-3 font-medium">{s.doctorName}</td>
                       <td className="p-3 text-right">{formatNum(s.totalSession)} ครั้ง</td>
-                      <td className="p-3 text-right font-bold text-orange-600">{formatPrice(s.totalFee)}</td>
-                      <td className="p-3 text-right text-muted-foreground">
-                        {s.totalSession > 0 ? formatPrice(s.totalFee / s.totalSession) : "-"}
+                      <td className="p-3 text-right font-bold">{formatPrice(s.totalFee)}</td>
+                      <td className="p-3 text-right font-bold text-orange-600">{formatPrice(s.pendingFee)}</td>
+                      <td className="p-3 text-right text-emerald-600">{formatPrice(s.paidFee)}</td>
+                      <td className="p-3 text-right">
+                        {s.pendingFee > 0 && s.doctorId && (
+                          <Button size="sm" onClick={() => setPayTarget(s)}>จ่ายค่ามือ</Button>
+                        )}
                       </td>
                     </tr>
                   ))}
                   <tr className="border-t bg-muted/30 font-bold">
                     <td className="p-3">รวม</td>
                     <td className="p-3 text-right">{formatNum(totalSessions)} ครั้ง</td>
-                    <td className="p-3 text-right text-orange-600">{formatPrice(totalFee)}</td>
-                    <td className="p-3 text-right text-muted-foreground">
-                      {totalSessions > 0 ? formatPrice(totalFee / totalSessions) : "-"}
-                    </td>
+                    <td className="p-3 text-right">{formatPrice(totalFee)}</td>
+                    <td className="p-3 text-right text-orange-600">{formatPrice(totalPending)}</td>
+                    <td className="p-3 text-right text-emerald-600">{formatPrice(totalPaid)}</td>
+                    <td className="p-3"></td>
                   </tr>
                 </tbody>
               </table>
@@ -187,6 +224,7 @@ export default function DoctorFeesPage() {
                     <th className="text-left p-3">บริการ</th>
                     <th className="text-left p-3">หมอ</th>
                     <th className="text-right p-3">ค่ามือ</th>
+                    <th className="text-left p-3">สถานะ</th>
                     <th className="text-left p-3">หมายเหตุ</th>
                     <th className="text-left p-3">ผู้บันทึก</th>
                   </tr>
@@ -198,7 +236,12 @@ export default function DoctorFeesPage() {
                       <td className="p-3">{log.patientName || "-"}</td>
                       <td className="p-3">{log.serviceName}</td>
                       <td className="p-3 font-medium">{log.doctorName || "-"}</td>
-                      <td className="p-3 text-right font-bold text-orange-600">{formatPrice(log.doctorFee)}</td>
+                      <td className="p-3 text-right font-bold">{formatPrice(log.doctorFee)}</td>
+                      <td className="p-3">
+                        <Badge variant={log.feeStatus === "paid" ? "secondary" : "outline"}>
+                          {log.feeStatus === "paid" ? "จ่ายแล้ว" : "ค้างจ่าย"}
+                        </Badge>
+                      </td>
                       <td className="p-3 text-xs text-muted-foreground">{log.notes || "-"}</td>
                       <td className="p-3 text-xs text-muted-foreground">{log.createdBy || "-"}</td>
                     </tr>
@@ -209,6 +252,23 @@ export default function DoctorFeesPage() {
           )
         )}
       </div>
+
+      <Dialog open={!!payTarget} onOpenChange={(o) => !o && setPayTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>จ่ายค่ามือ {payTarget?.doctorName}</DialogTitle>
+            <DialogDescription>
+              จ่ายค่ามือที่ค้างอยู่ทั้งหมดในช่วง {dateFrom} ถึง {dateTo} จำนวน{" "}
+              <span className="font-semibold">{formatPrice(payTarget?.pendingFee || 0)}</span>{" "}
+              ระบบจะบันทึกเป็นรายจ่าย "ค่ามือหมอ" ใน ERP
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPayTarget(null)}>ยกเลิก</Button>
+            <Button onClick={handlePay} disabled={isPaying}>{isPaying ? "กำลังบันทึก..." : "ยืนยันจ่าย"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

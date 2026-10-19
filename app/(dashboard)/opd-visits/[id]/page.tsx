@@ -1,8 +1,10 @@
 "use client"
 
 import * as React from "react"
+import { PAYMENT_METHODS } from "@/lib/payment-methods"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, Save, CheckCircle, Plus, Trash2, FlaskConical, Smile, Stethoscope } from "lucide-react"
+import { ArrowLeft, Save, CheckCircle, Plus, Trash2, FlaskConical, Smile, Stethoscope, ImagePlus } from "lucide-react"
+import { VisitPhotos } from "@/components/visit-photos"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -36,6 +38,7 @@ export default function OPDVisitDetailPage() {
   const [patient, setPatient] = React.useState<Patient | null>(null)
   const [alerts, setAlerts] = React.useState<AllergyAlert[]>([])
   const [labs, setLabs] = React.useState<LabResult[]>([])
+  const [photoCount, setPhotoCount] = React.useState(0)
   const [charts, setCharts] = React.useState<FaceChart[]>([])
   const [visitServices, setVisitServices] = React.useState<OPDVisitServiceItem[]>([])
   const [doctors, setDoctors] = React.useState<Doctor[]>([])
@@ -108,11 +111,13 @@ export default function OPDVisitDetailPage() {
     setIsSaving(false)
   }
 
+  const [payMethod, setPayMethod] = React.useState("cash")
+
   const handleComplete = async () => {
-    const res = await opdVisitApi.complete(visitId)
+    const res = await opdVisitApi.complete(visitId, { paymentMethod: payMethod })
     if (res.error) toast.error("ปิด Visit ไม่สำเร็จ: " + res.error)
     else {
-      toast.success(`ปิด Visit สำเร็จ — ค่ามือ ${formatPrice(res.data?.doctorFee || 0)}`)
+      toast.success(`ปิด Visit สำเร็จ — บันทึกรายรับแล้ว, ค่ามือหมอค้างจ่าย ${formatPrice(res.data?.doctorFee || 0)}`)
       fetchData()
     }
   }
@@ -237,8 +242,14 @@ export default function OPDVisitDetailPage() {
                 <Button variant="outline" onClick={handleSave} disabled={isSaving}>
                   <Save className="h-4 w-4 mr-2" />{isSaving ? "กำลังบันทึก..." : "บันทึก"}
                 </Button>
+                <Select value={payMethod} onValueChange={setPayMethod}>
+                  <SelectTrigger className="w-[150px]" title="วิธีรับเงินค่าหัตถการ"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {PAYMENT_METHODS.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
                 <Button onClick={handleComplete}>
-                  <CheckCircle className="h-4 w-4 mr-2" />ปิด Visit (Auto DF)
+                  <CheckCircle className="h-4 w-4 mr-2" />ปิด Visit &amp; รับเงิน
                 </Button>
               </>
             )}
@@ -265,6 +276,7 @@ export default function OPDVisitDetailPage() {
         <Tabs defaultValue="exam" className="space-y-4">
           <TabsList>
             <TabsTrigger value="exam"><Stethoscope className="h-4 w-4 mr-1" />ตรวจร่างกาย</TabsTrigger>
+            <TabsTrigger value="photos"><ImagePlus className="h-4 w-4 mr-1" />รูปก่อน/หลัง ({photoCount})</TabsTrigger>
             <TabsTrigger value="services">บริการ ({visitServices.length})</TabsTrigger>
             <TabsTrigger value="labs"><FlaskConical className="h-4 w-4 mr-1" />Lab/X-ray ({labs.length})</TabsTrigger>
             <TabsTrigger value="facechart"><Smile className="h-4 w-4 mr-1" />Face Chart ({charts.length})</TabsTrigger>
@@ -335,6 +347,11 @@ export default function OPDVisitDetailPage() {
                 {visit.doctorFeeAuto && <Badge variant="secondary">Auto DF</Badge>}
               </div>
             </div>
+          </TabsContent>
+
+          {/* Before/After Photos Tab */}
+          <TabsContent value="photos" className="space-y-4">
+            <VisitPhotos visitId={visitId} editable={isEditable} onCountChange={setPhotoCount} />
           </TabsContent>
 
           {/* Services Tab (for auto DF calculation) */}

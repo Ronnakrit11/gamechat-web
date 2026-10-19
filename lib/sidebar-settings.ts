@@ -1,15 +1,16 @@
 const STORAGE_KEY = "sidebar_sections"
 
 export const TOGGLEABLE_SECTIONS: { key: string; label: string; description: string }[] = [
-  { key: "คลินิก", label: "คลินิก", description: "ทะเบียนคนไข้, นัดหมาย, แพทย์, คลังยา, OPD" },
+  { key: "คลินิก", label: "คลินิก", description: "แดชบอร์ด, นัดหมาย, OPD วันนี้, ทะเบียนคนไข้" },
+  { key: "ตั้งค่าคลินิก", label: "ตั้งค่าคลินิก", description: "แพทย์, บริการ/หัตถการ, คอร์ส/Bundle, คลังยา, ห้องตรวจ, สาขา, ฟอร์ม" },
   { key: "แพทย์แผนไทย", label: "แพทย์แผนไทย", description: "เวชระเบียนแผนไทย, การรักษา, สูตรยาสมุนไพร, แพ็กเกจ, นัดหมาย, แบบประเมิน" },
   { key: "สปา / นวด", label: "สปา / นวด", description: "จองคิว, เทอราปิสต์, บริการสปา, ห้องนวด" },
   { key: "โชว์รูม / ศูนย์ซ่อม", label: "โชว์รูม / ศูนย์ซ่อม", description: "รถในสต็อก, จองรถ, งานซ่อม, อะไหล่" },
   { key: "คลังสินค้า", label: "คลังสินค้า", description: "สินค้า/วัตถุดิบ, รับเข้า/จ่ายออก, ตรวจนับสต็อก" },
-  { key: "ERP", label: "ERP", description: "รายรับ-รายจ่าย, ชำระเงิน, สรุปยอดรายวัน, บัญชีธนาคาร" },
+  { key: "ERP", label: "ERP", description: "ชำระเงิน, สรุปยอดรายวัน, รายรับ-รายจ่าย, บัญชีธนาคาร" },
   { key: "ธุรกิจ", label: "ธุรกิจ", description: "แพ็คเกจ, สินค้า, เอกสาร" },
   { key: "CRM ลูกค้า", label: "CRM ลูกค้า", description: "ลูกค้า CRM, Loyalty แต้มสะสม" },
-  { key: "คอร์ส & ค่ามือ", label: "คอร์ส & ค่ามือ", description: "คอร์ส/Bundle, ซื้อ/ใช้คอร์ส, สรุปค่ามือหมอ" },
+  { key: "คอร์ส & ค่ามือ", label: "คอร์ส & ค่ามือ", description: "ซื้อ/ใช้คอร์ส, สรุปค่ามือหมอ" },
 ]
 
 export function getSidebarSections(): Record<string, boolean> {
