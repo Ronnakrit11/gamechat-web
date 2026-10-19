@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { Loader2, User, Phone, AlertTriangle, Heart, Calendar, Stethoscope, Link2, Unlink, ChevronDown, ChevronUp, Plus } from "lucide-react"
+import { Loader2, User, Phone, AlertTriangle, Heart, Calendar, Stethoscope, Link2, Unlink, ChevronDown, ChevronUp, Plus, HandCoins } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { RecordPaymentDialog } from "@/components/record-payment-dialog"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
@@ -22,6 +23,7 @@ export function PatientInfoPanel({ conversation }: PatientInfoPanelProps) {
   const [patients, setPatients] = React.useState<Patient[]>([])
   const [appointments, setAppointments] = React.useState<Appointment[]>([])
   const [treatments, setTreatments] = React.useState<TreatmentRecord[]>([])
+  const [showPay, setShowPay] = React.useState(false)
   const [isLoading, setIsLoading] = React.useState(true)
   const [isLinking, setIsLinking] = React.useState(false)
   const [selectedPatientId, setSelectedPatientId] = React.useState("")
@@ -104,11 +106,19 @@ export function PatientInfoPanel({ conversation }: PatientInfoPanelProps) {
 
   return (
     <div className="flex h-full flex-col border-l bg-background">
-      <div className="border-b px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
         <h3 className="font-semibold text-sm flex items-center gap-2">
           <Stethoscope className="h-4 w-4" />ข้อมูลคนไข้
         </h3>
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowPay(true)}>
+          <HandCoins className="h-3.5 w-3.5 mr-1" />บันทึกรับเงิน
+        </Button>
       </div>
+      <RecordPaymentDialog
+        open={showPay}
+        onOpenChange={setShowPay}
+        defaults={{ customerName: conversation.customerName, patientId: patient?.id, channel: conversation.platform, notes: "จากแชต" }}
+      />
 
       <ScrollArea className="flex-1">
         <div className="p-4 space-y-4">

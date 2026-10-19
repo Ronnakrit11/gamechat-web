@@ -2269,6 +2269,10 @@ export interface FinanceDashboardStats {
   yearNet: number
   recentTransactions: FinanceTransaction[]
   monthlyTrend: { month: string; income: number; expense: number; net: number }[]
+  incomeBySource: { label: string; total: number }[]
+  incomeByMethod: { label: string; total: number }[]
+  expenseByCategory: { label: string; total: number }[]
+  pendingDoctorFee: number
 }
 
 export interface PaymentRecord {
@@ -2287,6 +2291,9 @@ export interface PaymentRecord {
   paymentDate: string
   createdBy: string
   createdAt: string
+  source?: string
+  channel?: string
+  slipUrl?: string
 }
 
 export interface DailySettlement {
@@ -2372,8 +2379,8 @@ export const paymentApi = {
   },
   get: (id: string) => request<PaymentRecord>(`/api/payments/${id}`),
   create: (data: {
-    referenceType?: string; referenceId?: string; customerName?: string;
-    amount: number; paymentMethod?: string; bankAccountId?: string; notes?: string
+    customerName?: string; amount: number; paymentMethod?: string; bankAccountId?: string;
+    source?: string; channel?: string; slipUrl?: string; notes?: string
   }) => request<PaymentRecord>("/api/payments", { method: "POST", body: data }),
   settlement: (date?: string) => {
     const query = new URLSearchParams()
@@ -2849,7 +2856,7 @@ export const coursePurchaseApi = {
     return request<CoursePurchase[]>(`/api/course-purchases${q ? "?" + q : ""}`)
   },
   get: (id: string) => request<CoursePurchase>(`/api/course-purchases/${id}`),
-  create: (data: { bundleId: string; patientId: string; pricePaid: number; totalSessions: number; notes?: string; paymentMethod?: string; bankAccountId?: string }) =>
+  create: (data: { bundleId: string; patientId: string; pricePaid: number; totalSessions: number; notes?: string; paymentMethod?: string; bankAccountId?: string; channel?: string; slipUrl?: string }) =>
     request<CoursePurchase>("/api/course-purchases", { method: "POST", body: data }),
   use: (id: string, data: { bundleItemId: string; doctorId?: string; notes?: string }) =>
     request<CourseUsageLog>(`/api/course-purchases/${id}/use`, { method: "POST", body: data }),

@@ -105,14 +105,12 @@ export const navSections: NavSection[] = [
     ],
   },
   {
-    label: "ERP",
+    label: "การเงิน",
     items: [
-      { title: "ERP Dashboard", url: "/erp-dashboard", icon: Activity, ownerOnly: true },
-      { title: "ชำระเงิน", url: "/erp-payments", icon: CreditCard, ownerOnly: true },
+      { title: "ภาพรวมการเงิน", url: "/erp-dashboard", icon: Activity, ownerOnly: true },
+      { title: "รับเงิน / รายการเงินเข้า", url: "/erp-payments", icon: CreditCard, ownerOnly: true },
       { title: "สรุปยอดรายวัน", url: "/erp-settlement", icon: Wallet, ownerOnly: true },
-      { title: "รายรับ-รายจ่าย", url: "/erp-finance", icon: Receipt, ownerOnly: true },
       { title: "บัญชีธนาคาร", url: "/erp-bank-accounts", icon: Landmark, ownerOnly: true },
-      { title: "หมวดหมู่การเงิน", url: "/erp-categories", icon: BookOpen, ownerOnly: true },
     ],
   },
   {

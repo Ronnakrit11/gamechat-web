@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { Save, Loader2, User, Phone, Mail, MapPin, FileText, ChevronDown, ChevronUp } from "lucide-react"
+import { Save, Loader2, User, Phone, Mail, MapPin, FileText, ChevronDown, ChevronUp, HandCoins } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { RecordPaymentDialog } from "@/components/record-payment-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -29,6 +30,7 @@ export function CustomerInfoPanel({ conversation }: CustomerInfoPanelProps) {
     customField3: "",
     updatedAt: "",
   })
+  const [showPay, setShowPay] = React.useState(false)
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSaving, setIsSaving] = React.useState(false)
   const [showBasicInfo, setShowBasicInfo] = React.useState(true)
@@ -74,9 +76,17 @@ export function CustomerInfoPanel({ conversation }: CustomerInfoPanelProps) {
   return (
     <div className="flex h-full flex-col border-l bg-background">
       {/* Header */}
-      <div className="border-b px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
         <h3 className="font-semibold text-sm">ข้อมูลลูกค้า</h3>
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowPay(true)}>
+          <HandCoins className="h-3.5 w-3.5 mr-1" />บันทึกรับเงิน
+        </Button>
       </div>
+      <RecordPaymentDialog
+        open={showPay}
+        onOpenChange={setShowPay}
+        defaults={{ customerName: conversation.customerName, channel: conversation.platform, notes: "จากแชต" }}
+      />
 
       <ScrollArea className="flex-1">
         <div className="p-4 space-y-4">
