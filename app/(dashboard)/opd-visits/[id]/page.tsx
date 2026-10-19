@@ -114,6 +114,9 @@ export default function OPDVisitDetailPage() {
   const [payMethod, setPayMethod] = React.useState("cash")
 
   const handleComplete = async () => {
+    // Persist what's on screen first (e.g. a doctor fee typed but not yet saved)
+    const saved = await opdVisitApi.update(visitId, form)
+    if (saved.error) { toast.error("บันทึกก่อนปิด Visit ไม่สำเร็จ: " + saved.error); return }
     const res = await opdVisitApi.complete(visitId, { paymentMethod: payMethod })
     if (res.error) toast.error("ปิด Visit ไม่สำเร็จ: " + res.error)
     else {
