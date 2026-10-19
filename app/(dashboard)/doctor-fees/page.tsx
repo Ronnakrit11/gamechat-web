@@ -21,8 +21,8 @@ import {
 import { toast } from "sonner"
 import { getTokenRole } from "@/lib/auth"
 import {
-  doctorFeeApi, courseUsageLogApi, doctorApi,
-  type DoctorFeeSummary, type CourseUsageLog,
+  doctorFeeApi, doctorApi,
+  type DoctorFeeSummary, type DoctorFeeDetail,
 } from "@/lib/api"
 
 interface DoctorOption { id: string; name: string }
@@ -32,7 +32,7 @@ export default function DoctorFeesPage() {
   const [isDoctor, setIsDoctor] = React.useState(false)
   React.useEffect(() => { setIsDoctor(getTokenRole() === "doctor") }, [])
   const [summaries, setSummaries] = React.useState<DoctorFeeSummary[]>([])
-  const [logs, setLogs] = React.useState<CourseUsageLog[]>([])
+  const [logs, setLogs] = React.useState<DoctorFeeDetail[]>([])
   const [doctors, setDoctors] = React.useState<DoctorOption[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [filterDoctor, setFilterDoctor] = React.useState("all")
@@ -52,7 +52,7 @@ export default function DoctorFeesPage() {
     }
     const [sumRes, logRes, docRes] = await Promise.all([
       doctorFeeApi.summary(params),
-      courseUsageLogApi.list({ doctorId: filterDoctor !== "all" ? filterDoctor : undefined }),
+      doctorFeeApi.details(params),
       doctorApi.list(),
     ])
     if (sumRes.data) setSummaries(sumRes.data)
@@ -224,6 +224,7 @@ export default function DoctorFeesPage() {
                 <thead className="bg-muted/50">
                   <tr>
                     <th className="text-left p-3">วันที่</th>
+                    <th className="text-left p-3">ที่มา</th>
                     <th className="text-left p-3">ลูกค้า</th>
                     <th className="text-left p-3">บริการ</th>
                     <th className="text-left p-3">หมอ</th>
@@ -235,12 +236,13 @@ export default function DoctorFeesPage() {
                 </thead>
                 <tbody>
                   {logs.map((log) => (
-                    <tr key={log.id} className="border-t hover:bg-muted/30">
-                      <td className="p-3 text-xs whitespace-nowrap">{formatDateTime(log.usedAt)}</td>
+                    <tr key={`${log.source}-${log.id}`} className="border-t hover:bg-muted/30">
+                      <td className="p-3 text-xs whitespace-nowrap">{formatDateTime(log.date)}</td>
+                      <td className="p-3"><Badge variant="outline">{log.source === "visit" ? "ปิด Visit" : "ตัดคอร์ส"}</Badge></td>
                       <td className="p-3">{log.patientName || "-"}</td>
                       <td className="p-3">{log.serviceName}</td>
                       <td className="p-3 font-medium">{log.doctorName || "-"}</td>
-                      <td className="p-3 text-right font-bold">{formatPrice(log.doctorFee)}</td>
+                      <td className="p-3 text-right font-bold">{formatPrice(log.fee)}</td>
                       <td className="p-3">
                         <Badge variant={log.feeStatus === "paid" ? "secondary" : "outline"}>
                           {log.feeStatus === "paid" ? "จ่ายแล้ว" : "ค้างจ่าย"}

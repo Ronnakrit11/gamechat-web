@@ -2837,6 +2837,20 @@ export interface DoctorFeeSummary {
   totalSession: number
 }
 
+export interface DoctorFeeDetail {
+  id: string
+  source: "course" | "visit"
+  date: string
+  patientName: string
+  serviceName: string
+  doctorId: string
+  doctorName: string
+  fee: number
+  feeStatus: "pending" | "paid"
+  notes: string
+  createdBy: string
+}
+
 export const courseBundleApi = {
   list: () => request<CourseBundle[]>("/api/course-bundles"),
   get: (id: string) => request<CourseBundle>(`/api/course-bundles/${id}`),
@@ -2882,6 +2896,15 @@ export const doctorFeeApi = {
     if (params?.dateTo) query.set("dateTo", params.dateTo)
     const q = query.toString()
     return request<DoctorFeeSummary[]>(`/api/doctor-fees/summary${q ? "?" + q : ""}`)
+  },
+  // Every fee behind the summary: course sessions used and completed OPD visits.
+  details: (params?: { doctorId?: string; dateFrom?: string; dateTo?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.doctorId) query.set("doctorId", params.doctorId)
+    if (params?.dateFrom) query.set("dateFrom", params.dateFrom)
+    if (params?.dateTo) query.set("dateTo", params.dateTo)
+    const q = query.toString()
+    return request<DoctorFeeDetail[]>(`/api/doctor-fees/details${q ? "?" + q : ""}`)
   },
   // Settle all pending fees of one doctor in the period; books an expense in ERP.
   pay: (data: { doctorId: string; dateFrom?: string; dateTo?: string }) =>
