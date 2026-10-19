@@ -32,34 +32,39 @@ export default function ClinicDashboardPage() {
   const [branches, setBranches] = React.useState<ClinicBranchStats[]>([])
   const [todayAppointments, setTodayAppointments] = React.useState<Appointment[]>([])
   const [lowStockMeds, setLowStockMeds] = React.useState<Medication[]>([])
+  // The quick lists render as soon as they arrive; the heavy stats stream in after
   const [isLoading, setIsLoading] = React.useState(true)
+  const [statsLoading, setStatsLoading] = React.useState(true)
 
   React.useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true)
-      const today = new Date().toISOString().split("T")[0]
-      const [statsRes, dashByClinicRes, apptRes, lowRes] = await Promise.all([
-        appointmentApi.getTodayStats(),
-        appointmentApi.getDashboardStatsByClinic(),
-        appointmentApi.list(today),
-        medicationApi.listLowStock(),
-      ])
+    const today = new Date().toISOString().split("T")[0]
+
+    Promise.all([
+      appointmentApi.getTodayStats(),
+      appointmentApi.list(today),
+      medicationApi.listLowStock(),
+    ]).then(([statsRes, apptRes, lowRes]) => {
       if (statsRes.data) setTodayStats(statsRes.data)
-      if (dashByClinicRes.data) {
-        setDashStats(dashByClinicRes.data.overall)
-        setBranches(dashByClinicRes.data.branches || [])
-      }
       if (apptRes.data) setTodayAppointments(apptRes.data)
       if (lowRes.data) setLowStockMeds(lowRes.data)
       setIsLoading(false)
-    }
-    fetchData()
+    })
+
+    appointmentApi.getDashboardStatsByClinic().then((res) => {
+      if (res.data) {
+        setDashStats(res.data.overall)
+        setBranches(res.data.branches || [])
+      }
+      setStatsLoading(false)
+    })
   }, [])
 
   const formatTime = (t: string) => new Date(t).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })
   const formatPrice = (p: number) => new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" }).format(p)
+  const money = (v?: number) => (statsLoading ? "…" : formatPrice(v || 0))
+  const count = (v?: number) => (statsLoading ? "…" : v || 0)
   const formatMonth = (m: string) => {
-    const [y, mo] = m.split("-")
+    const [, mo] = m.split("-")
     const months = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
     return months[parseInt(mo) - 1] || mo
   }
@@ -106,7 +111,7 @@ export default function ClinicDashboardPage() {
                   <Users className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{dashStats?.totalPatients || 0}</div>
+                  <div className="text-2xl font-bold">{count(dashStats?.totalPatients)}</div>
                   <p className="text-xs text-muted-foreground">ในระบบ</p>
                 </CardContent>
               </Card>
@@ -116,7 +121,7 @@ export default function ClinicDashboardPage() {
                   <Stethoscope className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{dashStats?.activeDoctors || 0}</div>
+                  <div className="text-2xl font-bold">{count(dashStats?.activeDoctors)}</div>
                   <p className="text-xs text-muted-foreground">ที่ใช้งานอยู่</p>
                 </CardContent>
               </Card>
@@ -126,7 +131,7 @@ export default function ClinicDashboardPage() {
                   <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{formatPrice(dashStats?.todayRevenue || 0)}</div>
+                  <div className="text-2xl font-bold">{money(dashStats?.todayRevenue)}</div>
                   <p className="text-xs text-muted-foreground">เงินที่รับจริง (ตรงกับ ERP)</p>
                 </CardContent>
               </Card>
@@ -136,10 +141,10 @@ export default function ClinicDashboardPage() {
                   <TrendingUp className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{formatPrice(dashStats?.monthRevenue || 0)}</div>
+                  <div className="text-2xl font-bold">{money(dashStats?.monthRevenue)}</div>
                   <p className="text-xs text-muted-foreground">
-                    คอร์ส {formatPrice(dashStats?.monthCourseRevenue || 0)} · หัตถการ {formatPrice(dashStats?.monthTreatmentRevenue || 0)}
-                    {(dashStats?.monthOtherRevenue || 0) > 0 && <> · อื่นๆ {formatPrice(dashStats?.monthOtherRevenue || 0)}</>}
+                    คอร์ส {money(dashStats?.monthCourseRevenue)} · หัตถการ {money(dashStats?.monthTreatmentRevenue)}
+                    {(dashStats?.monthOtherRevenue || 0) > 0 && <> · อื่นๆ {money(dashStats?.monthOtherRevenue)}</>}
                   </p>
                 </CardContent>
               </Card>
@@ -149,8 +154,8 @@ export default function ClinicDashboardPage() {
                   <Stethoscope className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className={`text-2xl font-bold ${(dashStats?.pendingDoctorFee || 0) > 0 ? "text-orange-500" : ""}`}>{formatPrice(dashStats?.pendingDoctorFee || 0)}</div>
-                  <p className="text-xs text-muted-foreground">จ่ายแล้วเดือนนี้ {formatPrice(dashStats?.monthDoctorFeePaid || 0)}</p>
+                  <div className={`text-2xl font-bold ${(dashStats?.pendingDoctorFee || 0) > 0 ? "text-orange-500" : ""}`}>{money(dashStats?.pendingDoctorFee)}</div>
+                  <p className="text-xs text-muted-foreground">จ่ายแล้วเดือนนี้ {money(dashStats?.monthDoctorFeePaid)}</p>
                 </CardContent>
               </Card>
               <Card>
