@@ -46,7 +46,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { Checkbox } from "@/components/ui/checkbox"
 import { navSections } from "@/lib/nav-sections"
-import { adminApi, lineAccountApi, whatsappAccountApi, tiktokShopApi, instagramAccountApi, telegramAccountApi, type Admin, type ChannelAssignment, type LineAccount, type WhatsAppAccount, type TikTokShopAccount, type FacebookPage, type TelegramAccount, type InstagramAccount } from "@/lib/api"
+import { adminApi, doctorApi, lineAccountApi, whatsappAccountApi, tiktokShopApi, instagramAccountApi, telegramAccountApi, type Admin, type Doctor, type ChannelAssignment, type LineAccount, type WhatsAppAccount, type TikTokShopAccount, type FacebookPage, type TelegramAccount, type InstagramAccount } from "@/lib/api"
 
 type AdminRole = "admin" | "super_admin" | "manager" | "doctor"
 
@@ -66,6 +66,8 @@ const GRANTABLE_SECTIONS = navSections.filter((s) => !HIDDEN_SECTIONS.includes(s
 const ALL_GRANTABLE_URLS = GRANTABLE_SECTIONS.flatMap((s) => s.items.map((i) => i.url))
 // Default for a new admin, matching the previous behaviour (inbox + broadcast).
 const DEFAULT_MENUS = ["/inbox", "/broadcast"]
+// A doctor starts with the pages they work in; they only ever see their own data there.
+const DOCTOR_MENUS = ["/inbox", "/appointments", "/opd-visits", "/patients"]
 
 // Facebook Page API
 const facebookPageApi = {
@@ -103,6 +105,8 @@ export default function AdminsPage() {
     name: "",
     role: "admin" as AdminRole,
   })
+  const [doctors, setDoctors] = React.useState<Doctor[]>([])
+  const [doctorId, setDoctorId] = React.useState("")
   const [selectedMenus, setSelectedMenus] = React.useState<string[]>(DEFAULT_MENUS)
 
   const fetchAdmins = async () => {
@@ -136,6 +140,7 @@ export default function AdminsPage() {
   React.useEffect(() => {
     fetchAdmins()
     fetchChannels()
+    doctorApi.list().then((res) => { if (res.data) setDoctors(res.data) })
   }, [])
 
   const filteredAdmins = React.useMemo(() => {
@@ -150,6 +155,7 @@ export default function AdminsPage() {
     setEditingAdmin(null)
     setFormData({ email: "", password: "", name: "", role: "admin" })
     setSelectedMenus(DEFAULT_MENUS)
+    setDoctorId("")
     setSelectedChannels([])
     setIsDialogOpen(true)
   }
@@ -164,6 +170,7 @@ export default function AdminsPage() {
     })
     // Admins never configured keep the legacy menu (inbox + broadcast)
     setSelectedMenus(admin.allowedMenus ?? DEFAULT_MENUS)
+    setDoctorId(admin.doctorId ?? "")
     // Load existing channel assignments
     const assignmentsRes = await adminApi.getChannelAssignments(admin.id)
     if (assignmentsRes.data) {
@@ -222,6 +229,11 @@ export default function AdminsPage() {
       return
     }
 
+    if (formData.role === "doctor" && !doctorId) {
+      toast.error("กรุณาเลือกแพทย์ที่ผูกกับบัญชีนี้")
+      return
+    }
+
     if (!editingAdmin && !formData.password) {
       toast.error("Password is required for new admin")
       return
@@ -236,6 +248,7 @@ export default function AdminsPage() {
         role: formData.role,
         status: editingAdmin.status,
         allowedMenus: selectedMenus,
+        doctorId: formData.role === "doctor" ? doctorId : undefined,
       })
       if (response.error) {
         toast.error("Failed to update admin: " + response.error)
@@ -254,6 +267,7 @@ export default function AdminsPage() {
       const response = await adminApi.create({
         ...formData,
         allowedMenus: selectedMenus,
+        doctorId: formData.role === "doctor" ? doctorId : undefined,
       })
       if (response.error) {
         toast.error("Failed to create admin: " + response.error)
@@ -357,6 +371,11 @@ export default function AdminsPage() {
                       <Badge variant={admin.role === "super_admin" ? "default" : admin.role === "manager" || admin.role === "doctor" ? "outline" : "secondary"}>
                         {ROLE_LABELS[admin.role as AdminRole] ?? "Admin"}
                       </Badge>
+                      {admin.role === "doctor" && (
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          {doctors.find((d) => d.id === admin.doctorId)?.name ?? "ยังไม่ได้ผูกแพทย์"}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Badge variant={admin.status === "active" ? "default" : "outline"}>
@@ -448,9 +467,11 @@ export default function AdminsPage() {
                 <Label htmlFor="role">Role</Label>
                 <Select
                   value={formData.role}
-                  onValueChange={(value: AdminRole) =>
+                  onValueChange={(value: AdminRole) => {
                     setFormData({ ...formData, role: value })
-                  }
+                    // New doctor accounts start with the pages doctors work in
+                    if (!editingAdmin && value === "doctor") setSelectedMenus(DOCTOR_MENUS)
+                  }}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -463,6 +484,29 @@ export default function AdminsPage() {
                   </SelectContent>
                 </Select>
               </div>
+
+              {formData.role === "doctor" && (
+                <div className="space-y-2">
+                  <Label>แพทย์ที่ผูกกับบัญชีนี้ *</Label>
+                  <Select value={doctorId || "none"} onValueChange={(v) => setDoctorId(v === "none" ? "" : v)}>
+                    <SelectTrigger><SelectValue placeholder="เลือกแพทย์จากรายชื่อแพทย์" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">เลือกแพทย์</SelectItem>
+                      {doctors.map((d) => {
+                        const linkedTo = admins.find((a) => a.doctorId === d.id && a.id !== editingAdmin?.id)
+                        return (
+                          <SelectItem key={d.id} value={d.id} disabled={!!linkedTo}>
+                            {d.name}{linkedTo ? ` (ผูกกับ ${linkedTo.name} แล้ว)` : ""}
+                          </SelectItem>
+                        )
+                      })}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    หลัง login จะเห็นเฉพาะนัดหมาย, OPD และคนไข้ของแพทย์คนนี้เท่านั้น
+                  </p>
+                </div>
+              )}
 
               {/* Channel Assignments */}
               <div className="space-y-3">

@@ -534,6 +534,8 @@ export interface Admin {
   status: string
   // Sidebar URLs this admin may see. null = never configured (legacy default menu).
   allowedMenus?: string[] | null
+  // For role "doctor": the doctor (in /doctors) this login belongs to
+  doctorId?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -548,7 +550,7 @@ export interface ChannelAssignment {
 export const adminApi = {
   list: () => request<Admin[]>("/api/admins"),
 
-  create: (data: { email: string; password: string; name: string; role?: string; workShiftId?: string; allowedMenus?: string[] }) =>
+  create: (data: { email: string; password: string; name: string; role?: string; workShiftId?: string; allowedMenus?: string[]; doctorId?: string }) =>
     request<Admin>("/api/admins", {
       method: "POST",
       body: data,
@@ -556,7 +558,7 @@ export const adminApi = {
 
   get: (id: string) => request<Admin>(`/api/admins/${id}`),
 
-  update: (id: string, data: { email: string; name: string; role: string; status: string; workShiftId?: string; allowedMenus?: string[] }) =>
+  update: (id: string, data: { email: string; name: string; role: string; status: string; workShiftId?: string; allowedMenus?: string[]; doctorId?: string }) =>
     request<Admin>(`/api/admins/${id}`, {
       method: "PUT",
       body: data,
