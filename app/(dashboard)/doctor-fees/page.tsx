@@ -19,6 +19,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
 import { toast } from "sonner"
+import { getTokenRole } from "@/lib/auth"
 import {
   doctorFeeApi, courseUsageLogApi, doctorApi,
   type DoctorFeeSummary, type CourseUsageLog,
@@ -27,6 +28,9 @@ import {
 interface DoctorOption { id: string; name: string }
 
 export default function DoctorFeesPage() {
+  // A doctor login only receives its own fees from the API; hide the controls for others
+  const [isDoctor, setIsDoctor] = React.useState(false)
+  React.useEffect(() => { setIsDoctor(getTokenRole() === "doctor") }, [])
   const [summaries, setSummaries] = React.useState<DoctorFeeSummary[]>([])
   const [logs, setLogs] = React.useState<CourseUsageLog[]>([])
   const [doctors, setDoctors] = React.useState<DoctorOption[]>([])
@@ -95,14 +99,14 @@ export default function DoctorFeesPage() {
       <div className="flex-1 p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold">สรุปค่ามือหมอ</h1>
+            <h1 className="text-2xl font-bold">{isDoctor ? "ค่ามือของฉัน" : "สรุปค่ามือหมอ"}</h1>
             <p className="text-muted-foreground">ค่ามือที่เกิดจากการตัดคอร์ส และการปิด Visit — ค้างจ่ายทันทีที่เกิด กดจ่ายรอบเดือนเพื่อบันทึกเป็นรายจ่ายใน ERP</p>
           </div>
         </div>
 
         {/* Filters */}
         <div className="flex gap-3 flex-wrap items-end">
-          <div>
+          {!isDoctor && <div>
             <Label className="text-xs">หมอ</Label>
             <Select value={filterDoctor} onValueChange={setFilterDoctor}>
               <SelectTrigger className="w-[180px]"><SelectValue placeholder="ทุกคน" /></SelectTrigger>
@@ -111,7 +115,7 @@ export default function DoctorFeesPage() {
                 {doctors.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
               </SelectContent>
             </Select>
-          </div>
+          </div>}
           <div>
             <Label className="text-xs">ตั้งแต่</Label>
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-[160px]" />
@@ -193,7 +197,7 @@ export default function DoctorFeesPage() {
                       <td className="p-3 text-right font-bold text-orange-600">{formatPrice(s.pendingFee)}</td>
                       <td className="p-3 text-right text-emerald-600">{formatPrice(s.paidFee)}</td>
                       <td className="p-3 text-right">
-                        {s.pendingFee > 0 && s.doctorId && (
+                        {!isDoctor && s.pendingFee > 0 && s.doctorId && (
                           <Button size="sm" onClick={() => setPayTarget(s)}>จ่ายค่ามือ</Button>
                         )}
                       </td>

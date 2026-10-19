@@ -444,6 +444,7 @@ export default function AdminsPage() {
                 <Input
                   id="email"
                   type="email"
+                  autoComplete="off"
                   placeholder="Enter email"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -457,6 +458,7 @@ export default function AdminsPage() {
                 <Input
                   id="password"
                   type="password"
+                  autoComplete="new-password"
                   placeholder={editingAdmin ? "Enter new password" : "Enter password"}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}

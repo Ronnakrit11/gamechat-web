@@ -81,3 +81,15 @@ export function logout(): void {
     window.location.href = "/login"
   }
 }
+
+/** Role claim of the logged-in token ("doctor", "admin", "owner", ...), or "" if none. */
+export function getTokenRole(): string {
+  const token = getToken()
+  if (!token) return ""
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")
+    return JSON.parse(atob(payload)).role || ""
+  } catch {
+    return ""
+  }
+}
