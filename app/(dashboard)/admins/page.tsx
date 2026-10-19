@@ -45,7 +45,25 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { Checkbox } from "@/components/ui/checkbox"
+import { navSections } from "@/lib/nav-sections"
 import { adminApi, lineAccountApi, whatsappAccountApi, tiktokShopApi, instagramAccountApi, telegramAccountApi, type Admin, type ChannelAssignment, type LineAccount, type WhatsAppAccount, type TikTokShopAccount, type FacebookPage, type TelegramAccount, type InstagramAccount } from "@/lib/api"
+
+type AdminRole = "admin" | "super_admin" | "manager" | "doctor"
+
+const ROLE_LABELS: Record<AdminRole, string> = {
+  admin: "Admin",
+  super_admin: "Super Admin",
+  manager: "Manager",
+  doctor: "แพทย์",
+}
+
+// "ข้อความ" (inbox) is always available to a signed-in admin, and "จัดการระบบ"
+// is reserved for the primary owner, so neither is offered for selection.
+const ALWAYS_ON_URLS = ["/inbox"]
+const GRANTABLE_SECTIONS = navSections.filter((s) => s.label !== "จัดการระบบ")
+const ALL_GRANTABLE_URLS = GRANTABLE_SECTIONS.flatMap((s) => s.items.map((i) => i.url))
+// Default for a new admin, matching the previous behaviour (inbox + broadcast).
+const DEFAULT_MENUS = ["/inbox", "/broadcast"]
 
 // Facebook Page API
 const facebookPageApi = {
@@ -81,8 +99,9 @@ export default function AdminsPage() {
     email: "",
     password: "",
     name: "",
-    role: "admin" as "admin" | "super_admin" | "manager",
+    role: "admin" as AdminRole,
   })
+  const [selectedMenus, setSelectedMenus] = React.useState<string[]>(DEFAULT_MENUS)
 
   const fetchAdmins = async () => {
     setIsLoading(true)
@@ -128,6 +147,7 @@ export default function AdminsPage() {
   const openCreateDialog = () => {
     setEditingAdmin(null)
     setFormData({ email: "", password: "", name: "", role: "admin" })
+    setSelectedMenus(DEFAULT_MENUS)
     setSelectedChannels([])
     setIsDialogOpen(true)
   }
@@ -138,8 +158,10 @@ export default function AdminsPage() {
       email: admin.email,
       password: "",
       name: admin.name,
-      role: admin.role as "admin" | "super_admin" | "manager",
+      role: admin.role as AdminRole,
     })
+    // Admins never configured keep the legacy menu (inbox + broadcast)
+    setSelectedMenus(admin.allowedMenus ?? DEFAULT_MENUS)
     // Load existing channel assignments
     const assignmentsRes = await adminApi.getChannelAssignments(admin.id)
     if (assignmentsRes.data) {
@@ -171,6 +193,22 @@ export default function AdminsPage() {
     )
   }
 
+  const isMenuSelected = (url: string) =>
+    ALWAYS_ON_URLS.includes(url) || selectedMenus.includes(url)
+
+  const toggleMenu = (url: string) => {
+    setSelectedMenus((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+    )
+  }
+
+  const toggleSection = (urls: string[], checked: boolean) => {
+    setSelectedMenus((prev) => {
+      const rest = prev.filter((u) => !urls.includes(u))
+      return checked ? [...rest, ...urls] : rest
+    })
+  }
+
   const openDeleteDialog = (admin: Admin) => {
     setDeletingAdmin(admin)
     setIsDeleteDialogOpen(true)
@@ -195,6 +233,7 @@ export default function AdminsPage() {
         name: formData.name,
         role: formData.role,
         status: editingAdmin.status,
+        allowedMenus: selectedMenus,
       })
       if (response.error) {
         toast.error("Failed to update admin: " + response.error)
@@ -212,6 +251,7 @@ export default function AdminsPage() {
     } else {
       const response = await adminApi.create({
         ...formData,
+        allowedMenus: selectedMenus,
       })
       if (response.error) {
         toast.error("Failed to create admin: " + response.error)
@@ -312,8 +352,8 @@ export default function AdminsPage() {
                     <TableCell className="font-medium">{admin.name}</TableCell>
                     <TableCell>{admin.email}</TableCell>
                     <TableCell>
-                      <Badge variant={admin.role === "super_admin" ? "default" : admin.role === "manager" ? "outline" : "secondary"}>
-                        {admin.role === "super_admin" ? "Super Admin" : admin.role === "manager" ? "Manager" : "Admin"}
+                      <Badge variant={admin.role === "super_admin" ? "default" : admin.role === "manager" || admin.role === "doctor" ? "outline" : "secondary"}>
+                        {ROLE_LABELS[admin.role as AdminRole] ?? "Admin"}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -406,7 +446,7 @@ export default function AdminsPage() {
                 <Label htmlFor="role">Role</Label>
                 <Select
                   value={formData.role}
-                  onValueChange={(value: "admin" | "super_admin" | "manager") =>
+                  onValueChange={(value: AdminRole) =>
                     setFormData({ ...formData, role: value })
                   }
                 >
@@ -417,6 +457,7 @@ export default function AdminsPage() {
                     <SelectItem value="admin">Admin</SelectItem>
                     <SelectItem value="super_admin">Super Admin</SelectItem>
                     <SelectItem value="manager">Manager</SelectItem>
+                    <SelectItem value="doctor">แพทย์</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -557,6 +598,58 @@ export default function AdminsPage() {
                 {lineAccounts.length === 0 && wasenderAccounts.length === 0 && tiktokshopAccounts.length === 0 && facebookPages.length === 0 && telegramAccounts.length === 0 && instagramAccounts.length === 0 && (
                   <p className="text-sm text-muted-foreground">No channels available</p>
                 )}
+              </div>
+
+              {/* Menu Permissions */}
+              <div className="space-y-3">
+                <Label>สิทธิ์การเห็นเมนู (Menu Access)</Label>
+                <p className="text-xs text-muted-foreground">
+                  เลือกเมนูและ section ที่ {formData.role ? ROLE_LABELS[formData.role] : "ผู้ใช้"} จะเห็นและใช้งานได้หลัง login
+                </p>
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setSelectedMenus(ALL_GRANTABLE_URLS)}>
+                    เลือกทั้งหมด
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setSelectedMenus(ALWAYS_ON_URLS)}>
+                    ล้างทั้งหมด
+                  </Button>
+                </div>
+                <div className="space-y-4 rounded-md border p-3">
+                  {GRANTABLE_SECTIONS.map((section) => {
+                    const urls = section.items.map((i) => i.url)
+                    const selectedCount = urls.filter(isMenuSelected).length
+                    const allSelected = selectedCount === urls.length
+                    return (
+                      <div key={section.label} className="space-y-2">
+                        <div className="flex items-center space-x-2">
+                          <Checkbox
+                            id={`section-${section.label}`}
+                            checked={allSelected ? true : selectedCount > 0 ? "indeterminate" : false}
+                            onCheckedChange={(checked) => toggleSection(urls, checked === true)}
+                          />
+                          <label htmlFor={`section-${section.label}`} className="text-sm font-medium cursor-pointer">
+                            {section.label}
+                          </label>
+                        </div>
+                        <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 pl-6">
+                          {section.items.map((item) => (
+                            <div key={item.url} className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`menu-${item.url}`}
+                                checked={isMenuSelected(item.url)}
+                                disabled={ALWAYS_ON_URLS.includes(item.url)}
+                                onCheckedChange={() => toggleMenu(item.url)}
+                              />
+                              <label htmlFor={`menu-${item.url}`} className="text-sm cursor-pointer">
+                                {item.title}
+                              </label>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             </div>
           </div>
