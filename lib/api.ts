@@ -2860,6 +2860,9 @@ export const courseBundleApi = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   update: (id: string, data: any) =>
     request<CourseBundle>(`/api/course-bundles/${id}`, { method: "PUT", body: data }),
+  // Open/close a course for sale without rewriting the rest of it.
+  setActive: (id: string, isActive: boolean) =>
+    request<{ success: boolean; isActive: boolean }>(`/api/course-bundles/${id}/active`, { method: "PUT", body: { isActive } }),
   delete: (id: string) => request<void>(`/api/course-bundles/${id}`, { method: "DELETE" }),
 }
 

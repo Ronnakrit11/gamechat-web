@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Switch } from "@/components/ui/switch"
 import {
   Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage,
 } from "@/components/ui/breadcrumb"
@@ -111,6 +112,7 @@ export default function CourseBundlesPage() {
       sellingPrice: parseFloat(form.sellingPrice) || 0,
       totalSessions: calcTotalSessions(),
       validityDays: parseInt(form.validityDays) || 365,
+      isActive: editing ? editing.isActive : true,
       items: form.items.map((i, idx) => ({
         serviceId: i.serviceId, sessions: parseInt(i.sessions) || 1,
         doctorFeePerSession: parseFloat(i.doctorFeePerSession) || 0,
@@ -128,6 +130,18 @@ export default function CourseBundlesPage() {
       toast.success("สร้างคอร์สสำเร็จ")
     }
     setShowDialog(false); resetForm(); fetchData()
+  }
+
+  const handleToggleActive = async (b: CourseBundle, isActive: boolean) => {
+    // Optimistic: flip the card now, roll back if the server refuses
+    setBundles((prev) => prev.map((x) => (x.id === b.id ? { ...x, isActive } : x)))
+    const res = await courseBundleApi.setActive(b.id, isActive)
+    if (res.error) {
+      setBundles((prev) => prev.map((x) => (x.id === b.id ? { ...x, isActive: b.isActive } : x)))
+      toast.error("เปลี่ยนสถานะไม่สำเร็จ")
+      return
+    }
+    toast.success(isActive ? `เปิดขาย "${b.name}" แล้ว` : `ปิดขาย "${b.name}" แล้ว`)
   }
 
   const handleDelete = async (id: string) => {
@@ -208,7 +222,13 @@ export default function CourseBundlesPage() {
                         ))}
                       </div>
                     )}
-                    <Badge variant={b.isActive ? "default" : "secondary"}>{b.isActive ? "เปิดขาย" : "ปิด"}</Badge>
+                    <div className="flex items-center justify-between border-t pt-3">
+                      <label htmlFor={`active-${b.id}`} className="flex cursor-pointer items-center gap-2 text-sm">
+                        <Badge variant={b.isActive ? "default" : "secondary"}>{b.isActive ? "เปิดขาย" : "ปิดขาย"}</Badge>
+                        <span className="text-xs text-muted-foreground">{b.isActive ? "แสดงใน dropdown ขายคอร์ส" : "ไม่แสดงตอนขายคอร์ส"}</span>
+                      </label>
+                      <Switch id={`active-${b.id}`} checked={b.isActive} onCheckedChange={(v) => handleToggleActive(b, v)} />
+                    </div>
                   </CardContent>
                 </Card>
               )
