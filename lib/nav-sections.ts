@@ -17,6 +17,7 @@ import {
   Stethoscope,
   DoorOpen,
   Briefcase,
+  CalendarCheck,
   Pill,
   FileText,
   ClipboardEdit,
@@ -118,6 +119,7 @@ export const navSections: NavSection[] = [
     items: [
       { title: "แพทย์", url: "/doctors", icon: Stethoscope, ownerOnly: true },
       { title: "บริการ/หัตถการ", url: "/clinic-services", icon: Briefcase, ownerOnly: true },
+      { title: "ตั้งค่าคิว & มัดจำ", url: "/booking-settings", icon: CalendarCheck, ownerOnly: true },
       { title: "คอร์ส/Bundle", url: "/course-bundles", icon: Briefcase, ownerOnly: true },
       { title: "คลังยา", url: "/medications", icon: Pill, ownerOnly: true },
       { title: "ห้องตรวจ", url: "/examination-rooms", icon: DoorOpen, ownerOnly: true },

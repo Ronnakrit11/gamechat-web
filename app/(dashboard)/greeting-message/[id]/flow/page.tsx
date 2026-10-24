@@ -776,7 +776,11 @@ export default function FlowEditorPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <p className="text-xs text-green-700">บอทจะถาม วันที่ → เลือก slot ว่าง → ชื่อ → เบอร์โทร → จองอัตโนมัติ + ลง Google Calendar</p>
+                <p className="text-xs text-green-700">
+                  {formBookingType === "spa_booking"
+                    ? "บอทจะถาม วันที่ → เลือก slot ว่าง → ชื่อ → เบอร์โทร → จองอัตโนมัติ"
+                    : "บอทจะแสดงรายการบริการ/คอร์สให้เลือก → วัน → slot ว่าง → ชื่อ → เบอร์โทร → โอนมัดจำ (ถ้าตั้งไว้) → ตรวจสลิปด้วย Slip2Go → ยืนยันคิว (ตั้งค่าที่เมนู \"ตั้งค่าคิว & มัดจำ\")"}
+                </p>
               </div>
             )}
 

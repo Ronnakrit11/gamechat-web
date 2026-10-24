@@ -23,7 +23,8 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
-import { clinicServiceApi, type ClinicService } from "@/lib/api"
+import { clinicServiceApi, clinicBookingApi, type ClinicService, type BookingItem } from "@/lib/api"
+import { BookingSlotFields, emptySlotFields, saveSlotFields, slotFieldsFromItem, type SlotFieldsValue } from "@/components/booking-slot-fields"
 
 export default function ClinicServicesPage() {
   const [services, setServices] = React.useState<ClinicService[]>([])
@@ -34,6 +35,8 @@ export default function ClinicServicesPage() {
   const [editingService, setEditingService] = React.useState<ClinicService | null>(null)
   const [deletingService, setDeletingService] = React.useState<ClinicService | null>(null)
   const [isSaving, setIsSaving] = React.useState(false)
+  const [bookingItems, setBookingItems] = React.useState<Record<string, BookingItem>>({})
+  const [slotFields, setSlotFields] = React.useState<SlotFieldsValue>(emptySlotFields)
 
   const [formData, setFormData] = React.useState({
     name: "", description: "", category: "", price: 0, durationMinutes: 30, isActive: true,
@@ -43,6 +46,8 @@ export default function ClinicServicesPage() {
     setIsLoading(true)
     const res = await clinicServiceApi.list()
     if (res.data) setServices(res.data)
+    const items = await clinicBookingApi.listItems()
+    if (items.data) setBookingItems(Object.fromEntries(items.data.filter((i) => i.type === "service").map((i) => [i.id, i])))
     setIsLoading(false)
   }
 
@@ -58,12 +63,14 @@ export default function ClinicServicesPage() {
   const openCreateDialog = () => {
     setEditingService(null)
     setFormData({ name: "", description: "", category: "", price: 0, durationMinutes: 30, isActive: true })
+    setSlotFields(emptySlotFields)
     setIsDialogOpen(true)
   }
 
   const openEditDialog = (s: ClinicService) => {
     setEditingService(s)
     setFormData({ name: s.name, description: s.description, category: s.category, price: s.price, durationMinutes: s.durationMinutes, isActive: s.isActive })
+    setSlotFields(slotFieldsFromItem(bookingItems[s.id]))
     setIsDialogOpen(true)
   }
 
@@ -73,11 +80,23 @@ export default function ClinicServicesPage() {
     if (editingService) {
       const res = await clinicServiceApi.update(editingService.id, formData)
       if (res.error) toast.error("แก้ไขไม่สำเร็จ: " + res.error)
-      else { toast.success("แก้ไขบริการสำเร็จ"); fetchServices(); setIsDialogOpen(false) }
+      else {
+        const cfg = await saveSlotFields("service", editingService.id, slotFields)
+        if (cfg.error) toast.error("บันทึกค่าคิว/มัดจำไม่สำเร็จ: " + cfg.error)
+        else toast.success("แก้ไขบริการสำเร็จ")
+        fetchServices(); setIsDialogOpen(false)
+      }
     } else {
       const res = await clinicServiceApi.create(formData)
       if (res.error) toast.error("เพิ่มไม่สำเร็จ: " + res.error)
-      else { toast.success("เพิ่มบริการสำเร็จ"); fetchServices(); setIsDialogOpen(false) }
+      else {
+        if (res.data?.id) {
+          const cfg = await saveSlotFields("service", res.data.id, slotFields)
+          if (cfg.error) toast.error("บันทึกค่าคิว/มัดจำไม่สำเร็จ: " + cfg.error)
+          else toast.success("เพิ่มบริการสำเร็จ")
+        } else toast.success("เพิ่มบริการสำเร็จ")
+        fetchServices(); setIsDialogOpen(false)
+      }
     }
     setIsSaving(false)
   }
@@ -123,16 +142,18 @@ export default function ClinicServicesPage() {
                 <TableHead>หมวดหมู่</TableHead>
                 <TableHead className="text-right">ราคา</TableHead>
                 <TableHead>ระยะเวลา</TableHead>
+                <TableHead>คิว/slot</TableHead>
+                <TableHead className="text-right">มัดจำ</TableHead>
                 <TableHead>สถานะ</TableHead>
                 <TableHead className="w-[70px]"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8">กำลังโหลด...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="text-center py-8">กำลังโหลด...</TableCell></TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     <Briefcase className="h-8 w-8 mx-auto mb-2 opacity-50" />ไม่พบบริการ
                   </TableCell>
                 </TableRow>
@@ -143,6 +164,8 @@ export default function ClinicServicesPage() {
                     <TableCell>{s.category || "-"}</TableCell>
                     <TableCell className="text-right">{formatPrice(s.price)}</TableCell>
                     <TableCell><span className="flex items-center gap-1"><Clock className="h-3 w-3" />{s.durationMinutes} นาที</span></TableCell>
+                    <TableCell>{bookingItems[s.id]?.slotCapacity ?? 1}</TableCell>
+                    <TableCell className="text-right">{bookingItems[s.id]?.depositAmount ? formatPrice(bookingItems[s.id].depositAmount) : "-"}</TableCell>
                     <TableCell><Badge variant={s.isActive ? "default" : "secondary"}>{s.isActive ? "ใช้งาน" : "ปิดใช้งาน"}</Badge></TableCell>
                     <TableCell>
                       <DropdownMenu>
@@ -190,6 +213,7 @@ export default function ClinicServicesPage() {
                 <Input type="number" min="5" step="5" value={formData.durationMinutes} onChange={(e) => setFormData({ ...formData, durationMinutes: parseInt(e.target.value) || 30 })} />
               </div>
             </div>
+            <BookingSlotFields type="service" value={slotFields} onChange={setSlotFields} />
             <Separator />
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">

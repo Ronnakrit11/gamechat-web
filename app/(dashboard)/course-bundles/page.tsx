@@ -22,9 +22,10 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import {
-  courseBundleApi, clinicServiceApi,
-  type CourseBundle, type CourseBundleItem,
+  courseBundleApi, clinicServiceApi, clinicBookingApi,
+  type CourseBundle, type CourseBundleItem, type BookingItem,
 } from "@/lib/api"
+import { BookingSlotFields, emptySlotFields, saveSlotFields, slotFieldsFromItem, type SlotFieldsValue } from "@/components/booking-slot-fields"
 
 interface ClinicServiceOption { id: string; name: string; price: number; doctorFee: number; doctorFeeType: string }
 
@@ -34,6 +35,8 @@ export default function CourseBundlesPage() {
   const [isLoading, setIsLoading] = React.useState(true)
   const [showDialog, setShowDialog] = React.useState(false)
   const [editing, setEditing] = React.useState<CourseBundle | null>(null)
+  const [bookingItems, setBookingItems] = React.useState<Record<string, BookingItem>>({})
+  const [slotFields, setSlotFields] = React.useState<SlotFieldsValue>(emptySlotFields)
 
   const [form, setForm] = React.useState({
     name: "", description: "", originalPrice: "", sellingPrice: "", validityDays: "365",
@@ -42,10 +45,12 @@ export default function CourseBundlesPage() {
 
   const fetchData = async () => {
     setIsLoading(true)
-    const [bRes, sRes] = await Promise.all([
+    const [bRes, sRes, iRes] = await Promise.all([
       courseBundleApi.list(),
       clinicServiceApi.list(),
+      clinicBookingApi.listItems(),
     ])
+    if (iRes.data) setBookingItems(Object.fromEntries(iRes.data.filter((i) => i.type === "bundle").map((i) => [i.id, i])))
     if (bRes.data) setBundles(bRes.data)
     if (sRes.data) setServices(sRes.data as unknown as ClinicServiceOption[])
     setIsLoading(false)
@@ -56,12 +61,14 @@ export default function CourseBundlesPage() {
   const resetForm = () => {
     setForm({ name: "", description: "", originalPrice: "", sellingPrice: "", validityDays: "365", items: [] })
     setEditing(null)
+    setSlotFields(emptySlotFields)
   }
 
   const handleCreate = () => { resetForm(); setShowDialog(true) }
 
   const handleEdit = (b: CourseBundle) => {
     setEditing(b)
+    setSlotFields(slotFieldsFromItem(bookingItems[b.id]))
     setForm({
       name: b.name, description: b.description,
       originalPrice: b.originalPrice.toString(), sellingPrice: b.sellingPrice.toString(),
@@ -123,11 +130,15 @@ export default function CourseBundlesPage() {
     if (editing) {
       const res = await courseBundleApi.update(editing.id, data)
       if (res.error) { toast.error("แก้ไขไม่สำเร็จ"); return }
-      toast.success("แก้ไขคอร์สสำเร็จ")
+      const cfg = await saveSlotFields("bundle", editing.id, slotFields, 60)
+      if (cfg.error) toast.error("บันทึกค่าคิว/มัดจำไม่สำเร็จ: " + cfg.error)
+      else toast.success("แก้ไขคอร์สสำเร็จ")
     } else {
       const res = await courseBundleApi.create(data)
       if (res.error) { toast.error("สร้างไม่สำเร็จ"); return }
-      toast.success("สร้างคอร์สสำเร็จ")
+      const cfg = res.data?.id ? await saveSlotFields("bundle", res.data.id, slotFields, 60) : null
+      if (cfg?.error) toast.error("บันทึกค่าคิว/มัดจำไม่สำเร็จ: " + cfg.error)
+      else toast.success("สร้างคอร์สสำเร็จ")
     }
     setShowDialog(false); resetForm(); fetchData()
   }
@@ -270,6 +281,8 @@ export default function CourseBundlesPage() {
                 </div>
               </div>
             </div>
+
+            <BookingSlotFields type="bundle" value={slotFields} onChange={setSlotFields} />
 
             <div className="border rounded-lg p-4 space-y-3">
               <div className="flex items-center justify-between">

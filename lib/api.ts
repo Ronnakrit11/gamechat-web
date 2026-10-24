@@ -1710,6 +1710,58 @@ export const clinicServiceApi = {
   delete: (id: string) => request<void>(`/api/clinic-services/${id}`, { method: "DELETE" }),
 }
 
+// Slot capacity / deposit config and booking rules (bot-driven clinic bookings)
+export interface BookingItem {
+  type: "service" | "bundle"
+  id: string
+  name: string
+  price: number
+  durationMinutes: number
+  slotCapacity: number
+  depositAmount: number
+}
+
+export interface BookingSettings {
+  openTime: string
+  closeTime: string
+  closedWeekdays: number[]
+  slotStepMinutes: number
+  advanceDays: number
+  holdMinutes: number
+  slip2goSecret?: string
+  slip2goConfigured: boolean
+  slip2goBaseUrl: string
+  receiverAccountType: string
+  receiverAccountNumber: string
+  paymentInstructions: string
+}
+
+export interface SlotReservation {
+  id: string
+  itemType: string
+  itemName: string
+  channel: string
+  customerName: string
+  customerPhone: string
+  slotDate: string
+  startTime: string
+  endTime: string
+  status: "held" | "confirmed" | "cancelled" | "expired" | "paid_conflict"
+  depositAmount: number
+  depositPaid: boolean
+  slipTransRef?: string
+}
+
+export const clinicBookingApi = {
+  getSettings: () => request<BookingSettings>("/api/clinic-booking/settings"),
+  saveSettings: (data: Partial<BookingSettings>) => request<BookingSettings>("/api/clinic-booking/settings", { method: "PUT", body: data }),
+  listItems: () => request<BookingItem[]>("/api/clinic-booking/items"),
+  saveItemConfig: (type: "service" | "bundle", id: string, data: { slotCapacity: number; depositAmount: number; durationMinutes: number }) =>
+    request<void>(`/api/clinic-booking/items/${type}/${id}`, { method: "PUT", body: data }),
+  listReservations: (from?: string, to?: string) =>
+    request<SlotReservation[]>(`/api/clinic-booking/reservations${from && to ? `?from=${from}&to=${to}` : ""}`),
+}
+
 export interface Clinic {
   id: string
   tenantId: string
