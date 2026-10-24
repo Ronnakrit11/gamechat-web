@@ -13,7 +13,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from "@/co
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
-import { api, clinicBookingApi, type BookingSettings, type SlotReservation } from "@/lib/api"
+import { inboxApi, clinicBookingApi, type BookingSettings, type SlotReservation } from "@/lib/api"
 
 const WEEKDAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"]
 
@@ -58,7 +58,7 @@ export default function BookingSettingsPage() {
   const handleQrUpload = async (file?: File) => {
     if (!file) return
     setIsUploading(true)
-    const res = await api.uploadImage(file)
+    const res = await inboxApi.uploadImage(file)
     if (res.error || !res.data?.url) toast.error("อัพโหลด QR ไม่สำเร็จ")
     else { setForm((f) => ({ ...f, promptpayQrUrl: res.data!.url })); toast.success("อัพโหลดแล้ว กด \"บันทึกการตั้งค่า\" เพื่อใช้งาน") }
     setIsUploading(false)
