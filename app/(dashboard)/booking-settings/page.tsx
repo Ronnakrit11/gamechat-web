@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from "@/components/ui/breadcrumb"
@@ -14,6 +15,26 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
 import { inboxApi, clinicBookingApi, type BookingSettings, type SlotReservation } from "@/lib/api"
+
+// Slip2Go receiver account types: "01" + BOT bank code for banks; 02001 / 04000 are from the Slip2Go guide.
+const RECEIVER_ACCOUNT_TYPES = [
+  { value: "02001", label: "พร้อมเพย์ (เบอร์โทร)" },
+  { value: "04000", label: "TrueMoney Wallet" },
+  { value: "01004", label: "ธนาคารกสิกรไทย (KBANK)" },
+  { value: "01014", label: "ธนาคารไทยพาณิชย์ (SCB)" },
+  { value: "01002", label: "ธนาคารกรุงเทพ (BBL)" },
+  { value: "01006", label: "ธนาคารกรุงไทย (KTB)" },
+  { value: "01025", label: "ธนาคารกรุงศรีอยุธยา (BAY)" },
+  { value: "01011", label: "ธนาคารทหารไทยธนชาต (TTB)" },
+  { value: "01030", label: "ธนาคารออมสิน (GSB)" },
+  { value: "01034", label: "ธนาคาร ธ.ก.ส. (BAAC)" },
+  { value: "01033", label: "ธนาคารอาคารสงเคราะห์ (GHB)" },
+  { value: "01024", label: "ธนาคารยูโอบี (UOB)" },
+  { value: "01069", label: "ธนาคารเกียรตินาคินภัทร (KKP)" },
+  { value: "01022", label: "ธนาคารซีไอเอ็มบี ไทย (CIMB)" },
+  { value: "01067", label: "ธนาคารทิสโก้ (TISCO)" },
+  { value: "01073", label: "ธนาคารแลนด์ แอนด์ เฮ้าส์ (LH)" },
+]
 
 const WEEKDAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"]
 
@@ -127,7 +148,13 @@ export default function BookingSettingsPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>รหัสประเภทบัญชีผู้รับ</Label>
-                <Input value={form.receiverAccountType} onChange={(e) => setForm({ ...form, receiverAccountType: e.target.value })} placeholder="เช่น 01004 (กสิกร), 02001 (PromptPay เบอร์โทร)" />
+                <Select value={form.receiverAccountType || "none"} onValueChange={(v) => setForm({ ...form, receiverAccountType: v === "none" ? "" : v })}>
+                  <SelectTrigger><SelectValue placeholder="เลือกประเภทบัญชี" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">ไม่ระบุ</SelectItem>
+                    {RECEIVER_ACCOUNT_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5">
                 <Label>เลขบัญชี/พร้อมเพย์ผู้รับ</Label>
