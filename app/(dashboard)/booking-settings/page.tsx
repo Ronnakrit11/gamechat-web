@@ -48,7 +48,7 @@ const STATUS: Record<SlotReservation["status"], { label: string; variant: "defau
 
 const emptySettings: BookingSettings = {
   openTime: "09:00", closeTime: "18:00", closedWeekdays: [], slotStepMinutes: 0, advanceDays: 30, holdMinutes: 30,
-  slip2goConfigured: false, slip2goBaseUrl: "", receiverAccountType: "", receiverAccountNumber: "", paymentInstructions: "", promptpayQrUrl: "",
+  slip2goConfigured: false, slip2goBaseUrl: "", receiverAccountType: "", receiverAccountNumber: "", receiverAccountName: "", paymentInstructions: "", promptpayQrUrl: "",
 }
 
 export default function BookingSettingsPage() {
@@ -159,6 +159,10 @@ export default function BookingSettingsPage() {
               <div className="space-y-1.5">
                 <Label>เลขบัญชี/พร้อมเพย์ผู้รับ</Label>
                 <Input value={form.receiverAccountNumber} onChange={(e) => setForm({ ...form, receiverAccountNumber: e.target.value })} placeholder="เว้นว่าง = ไม่ตรวจบัญชีผู้รับ" />
+              </div>
+              <div className="space-y-1.5 md:col-span-2">
+                <Label>ชื่อบัญชีผู้รับ (ภาษาไทย ไม่ต้องใส่คำนำหน้า)</Label>
+                <Input value={form.receiverAccountName} onChange={(e) => setForm({ ...form, receiverAccountName: e.target.value })} placeholder="เช่น สมชาย ใจดี — แนะนำให้กรอก เพราะสลิปธนาคารมักปิดเลขบัญชีบางหลัก" />
               </div>
               <div className="space-y-1.5">
                 <Label>สงวนคิวระหว่างรอสลิป (นาที)</Label>

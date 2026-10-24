@@ -1733,6 +1733,7 @@ export interface BookingSettings {
   slip2goBaseUrl: string
   receiverAccountType: string
   receiverAccountNumber: string
+  receiverAccountName: string
   paymentInstructions: string
   promptpayQrUrl: string
 }
