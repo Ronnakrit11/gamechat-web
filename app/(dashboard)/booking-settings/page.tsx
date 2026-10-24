@@ -13,7 +13,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from "@/co
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { toast } from "sonner"
-import { clinicBookingApi, type BookingSettings, type SlotReservation } from "@/lib/api"
+import { api, clinicBookingApi, type BookingSettings, type SlotReservation } from "@/lib/api"
 
 const WEEKDAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"]
 
@@ -27,7 +27,7 @@ const STATUS: Record<SlotReservation["status"], { label: string; variant: "defau
 
 const emptySettings: BookingSettings = {
   openTime: "09:00", closeTime: "18:00", closedWeekdays: [], slotStepMinutes: 0, advanceDays: 30, holdMinutes: 30,
-  slip2goConfigured: false, slip2goBaseUrl: "", receiverAccountType: "", receiverAccountNumber: "", paymentInstructions: "",
+  slip2goConfigured: false, slip2goBaseUrl: "", receiverAccountType: "", receiverAccountNumber: "", paymentInstructions: "", promptpayQrUrl: "",
 }
 
 export default function BookingSettingsPage() {
@@ -35,6 +35,7 @@ export default function BookingSettingsPage() {
   const [secret, setSecret] = React.useState("")
   const [reservations, setReservations] = React.useState<SlotReservation[]>([])
   const [isSaving, setIsSaving] = React.useState(false)
+  const [isUploading, setIsUploading] = React.useState(false)
 
   const load = async () => {
     const [s, r] = await Promise.all([clinicBookingApi.getSettings(), clinicBookingApi.listReservations()])
@@ -52,6 +53,15 @@ export default function BookingSettingsPage() {
     if (res.error) toast.error("บันทึกไม่สำเร็จ: " + res.error)
     else { toast.success("บันทึกการตั้งค่าแล้ว"); setSecret(""); setForm({ ...emptySettings, ...res.data }) }
     setIsSaving(false)
+  }
+
+  const handleQrUpload = async (file?: File) => {
+    if (!file) return
+    setIsUploading(true)
+    const res = await api.uploadImage(file)
+    if (res.error || !res.data?.url) toast.error("อัพโหลด QR ไม่สำเร็จ")
+    else { setForm((f) => ({ ...f, promptpayQrUrl: res.data!.url })); toast.success("อัพโหลดแล้ว กด \"บันทึกการตั้งค่า\" เพื่อใช้งาน") }
+    setIsUploading(false)
   }
 
   const num = (v: string, fallback = 0) => parseInt(v) || fallback
@@ -126,6 +136,24 @@ export default function BookingSettingsPage() {
               <div className="space-y-1.5">
                 <Label>สงวนคิวระหว่างรอสลิป (นาที)</Label>
                 <Input type="number" min="5" value={form.holdMinutes} onChange={(e) => setForm({ ...form, holdMinutes: num(e.target.value, 30) })} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>QR PromptPay ของคลินิก</Label>
+              <div className="flex items-start gap-4">
+                {form.promptpayQrUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={form.promptpayQrUrl} alt="PromptPay QR" className="h-40 w-40 rounded-lg border object-contain bg-white" />
+                ) : (
+                  <div className="h-40 w-40 rounded-lg border border-dashed flex items-center justify-center text-xs text-muted-foreground text-center p-2">ยังไม่มี QR</div>
+                )}
+                <div className="space-y-2">
+                  <Input type="file" accept="image/*" disabled={isUploading} onChange={(e) => handleQrUpload(e.target.files?.[0])} />
+                  <p className="text-xs text-muted-foreground">บอทจะส่งรูป QR นี้ให้ลูกค้าพร้อมยอดมัดจำ</p>
+                  {form.promptpayQrUrl && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setForm({ ...form, promptpayQrUrl: "" })}>ลบ QR</Button>
+                  )}
+                </div>
               </div>
             </div>
             <div className="space-y-1.5">

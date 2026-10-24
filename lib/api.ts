@@ -1734,6 +1734,7 @@ export interface BookingSettings {
   receiverAccountType: string
   receiverAccountNumber: string
   paymentInstructions: string
+  promptpayQrUrl: string
 }
 
 export interface SlotReservation {
