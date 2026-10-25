@@ -643,6 +643,15 @@ export const tiktokShopApi = {
 
   getAuthUrl: (id: string) =>
     request<{ authUrl: string; state: string }>(`/api/channels/tiktokshop/${id}/auth-url`),
+
+  // One-click connect with the platform's own TikTok Shop app (sellers never handle App Key/Secret)
+  getConfig: () => request<{ platformConfigured: boolean }>("/api/channels/tiktokshop/config"),
+
+  connect: (name?: string) =>
+    request<{ accountId: string; authUrl: string }>("/api/channels/tiktokshop/connect", {
+      method: "POST",
+      body: { name: name || "" },
+    }),
 }
 
 // Facebook Page API

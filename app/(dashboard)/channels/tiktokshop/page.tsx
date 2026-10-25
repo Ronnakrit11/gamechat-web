@@ -91,6 +91,8 @@ function ConnectButton({ account, onConnected }: { account: TikTokShopAccount; o
 
 export default function TikTokShopChannelsPage() {
   const [accounts, setAccounts] = React.useState<TikTokShopAccount[]>([])
+  const [platformConfigured, setPlatformConfigured] = React.useState(false)
+  const [isConnecting, setIsConnecting] = React.useState(false)
   const [isModalOpen, setIsModalOpen] = React.useState(false)
   const [isLoading, setIsLoading] = React.useState(true)
 
@@ -111,6 +113,24 @@ export default function TikTokShopChannelsPage() {
       window.history.replaceState({}, "", window.location.pathname)
     }
   }, [])
+
+  React.useEffect(() => {
+    tiktokShopApi.getConfig().then((res) => setPlatformConfigured(!!res.data?.platformConfigured))
+  }, [])
+
+  // Sellers just log in to TikTok Shop Seller Center and approve our app: no App Key/Secret needed.
+  const handleOneClickConnect = async () => {
+    setIsConnecting(true)
+    const res = await tiktokShopApi.connect()
+    if (res.data?.authUrl) {
+      window.location.href = res.data.authUrl
+      return
+    }
+    toast.error(res.error || "Failed to start TikTok Shop connection")
+    setIsConnecting(false)
+  }
+
+  const openAddFlow = () => (platformConfigured ? handleOneClickConnect() : setIsModalOpen(true))
 
   const fetchAccounts = async () => {
     setIsLoading(true)
@@ -170,9 +190,9 @@ export default function TikTokShopChannelsPage() {
             <h1 className="text-2xl font-bold">TikTok Shop Accounts</h1>
             <p className="text-muted-foreground">Manage your connected TikTok Shop accounts for customer messaging</p>
           </div>
-          <Button onClick={() => setIsModalOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add TikTok Shop
+          <Button onClick={openAddFlow}>
+            {isConnecting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+            {platformConfigured ? "Connect TikTok Shop" : "Add TikTok Shop"}
           </Button>
         </div>
 
@@ -234,11 +254,11 @@ export default function TikTokShopChannelsPage() {
               </div>
               <h3 className="text-lg font-medium">No TikTok Shop accounts connected</h3>
               <p className="text-muted-foreground mt-1">
-                Add your TikTok Shop account to start receiving customer messages
+                Log in with your TikTok Shop Seller Center account and approve access to start receiving customer messages
               </p>
-              <Button className="mt-4" onClick={() => setIsModalOpen(true)}>
+              <Button className="mt-4" onClick={openAddFlow}>
                 <Plus className="mr-2 h-4 w-4" />
-                Add TikTok Shop
+                {platformConfigured ? "Connect TikTok Shop" : "Add TikTok Shop"}
               </Button>
             </div>
           </Card>
