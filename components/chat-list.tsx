@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Search, MessageSquare, Clock, CheckCheck, Circle, Filter, Plus, X, Users } from "lucide-react"
+import { Search, MessageSquare, Clock, CheckCheck, Circle, Filter, Plus, X, Users, Instagram } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -282,6 +282,17 @@ export function ChatList({ conversations, selectedId, onSelect, lineAccounts = [
             Facebook
           </button>
           <button
+            onClick={() => setSelectedPlatform("instagram")}
+            className={cn(
+              "shrink-0 px-2 py-1 text-xs font-medium rounded transition-colors",
+              selectedPlatform === "instagram"
+                ? "bg-fuchsia-500/20 text-fuchsia-700 dark:text-fuchsia-400"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+            )}
+          >
+            Instagram
+          </button>
+          <button
             onClick={() => setSelectedPlatform("whatsapp")}
             className={cn(
               "shrink-0 px-2 py-1 text-xs font-medium rounded transition-colors",
@@ -457,6 +468,13 @@ export function ChatList({ conversations, selectedId, onSelect, lineAccounts = [
                     <span className="flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 truncate max-w-[80px] shrink-0">
                       <img src="/facebooklogo.webp" alt="Facebook" className="w-3 h-3" />
                       {conversation.facebookPageName}
+                    </span>
+                  )}
+                  {/* Instagram */}
+                  {conversation.platform === "instagram" && (
+                    <span className="flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400 truncate max-w-[80px] shrink-0">
+                      <Instagram className="w-3 h-3" />
+                      {conversation.instagramAccountName || "Instagram"}
                     </span>
                   )}
                   {/* WhatsApp */}

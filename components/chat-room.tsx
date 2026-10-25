@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Send, Paperclip, Smile, MoreVertical, Phone, Video, Loader2, ArrowLeft, Sparkles, Mic, MicOff, Languages, Bot, ShoppingCart, UserCircle, Pencil, Check, X, FileText, MessageSquare, Facebook, Store, CalendarDays, Stethoscope } from "lucide-react"
+import { Send, Paperclip, Smile, MoreVertical, Phone, Video, Loader2, ArrowLeft, Sparkles, Mic, MicOff, Languages, Bot, ShoppingCart, UserCircle, Pencil, Check, X, FileText, MessageSquare, Facebook, Instagram, Store, CalendarDays, Stethoscope } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -53,6 +53,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   line: "LINE",
   whatsapp: "WhatsApp",
   facebook: "Facebook Messenger",
+  instagram: "Instagram",
   tiktokshop: "TikTok Shop",
   telegram: "Telegram",
 }
@@ -543,7 +544,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
             )}
             <div className="flex items-center gap-2 flex-wrap">
               <Badge variant="outline" className="h-5 text-xs">
-                {conversation.lineAccountName || conversation.facebookPageName || conversation.whatsappAccountName || conversation.telegramAccountName || conversation.tiktokShopAccountName}
+                {conversation.lineAccountName || conversation.facebookPageName || conversation.instagramAccountName || conversation.whatsappAccountName || conversation.telegramAccountName || conversation.tiktokShopAccountName}
               </Badge>
               {conversationTags.slice(0, 3).map((tag) => (
                 <span
@@ -956,11 +957,11 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
             <h4 className="text-sm font-semibold text-muted-foreground">ช่องทางการติดต่อ</h4>
             <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
               <div className="flex items-center justify-center h-10 w-10 rounded-full bg-primary/10 text-primary">
-                {conversation.platform === "facebook" ? <Facebook className="h-4 w-4" /> : conversation.platform === "tiktokshop" ? <Store className="h-4 w-4" /> : conversation.platform === "telegram" ? <Send className="h-4 w-4" /> : <MessageSquare className="h-4 w-4" />}
+                {conversation.platform === "facebook" ? <Facebook className="h-4 w-4" /> : conversation.platform === "instagram" ? <Instagram className="h-4 w-4" /> : conversation.platform === "tiktokshop" ? <Store className="h-4 w-4" /> : conversation.platform === "telegram" ? <Send className="h-4 w-4" /> : <MessageSquare className="h-4 w-4" />}
               </div>
               <div className="min-w-0">
                 <p className="font-medium">{PLATFORM_LABELS[conversation.platform] || conversation.platform}</p>
-                <p className="text-sm text-muted-foreground truncate">{conversation.lineAccountName || conversation.facebookPageName || conversation.whatsappAccountName || conversation.telegramAccountName || conversation.tiktokShopAccountName || "-"}</p>
+                <p className="text-sm text-muted-foreground truncate">{conversation.lineAccountName || conversation.facebookPageName || conversation.instagramAccountName || conversation.whatsappAccountName || conversation.telegramAccountName || conversation.tiktokShopAccountName || "-"}</p>
               </div>
             </div>
           </div>
@@ -1076,7 +1077,7 @@ export function ChatRoom({ conversation }: ChatRoomProps) {
       conversationId={conversation.id}
       customerName={conversation.customName || conversation.customerName}
       platform={conversation.platform}
-      channelName={conversation.lineAccountName || conversation.facebookPageName || conversation.whatsappAccountName || conversation.telegramAccountName || ""}
+      channelName={conversation.lineAccountName || conversation.facebookPageName || conversation.instagramAccountName || conversation.whatsappAccountName || conversation.telegramAccountName || ""}
       onBookingCreated={(content) => {
         const tempMessage: Message = {
           id: "temp-" + Date.now(),

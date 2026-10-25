@@ -35,7 +35,9 @@ export interface Conversation {
   tiktokShopAccountName?: string
   telegramAccountId?: string
   telegramAccountName?: string
-  platform: "line" | "whatsapp" | "facebook" | "tiktokshop" | "telegram"
+  instagramAccountId?: string
+  instagramAccountName?: string
+  platform: "line" | "whatsapp" | "facebook" | "instagram" | "tiktokshop" | "telegram"
   lastMessage?: string
   lastMessageAt?: Date
   unreadCount: number
@@ -99,6 +101,8 @@ export const useInboxStore = create<InboxState>((set, get) => ({
         whatsappAccountName: conversation.whatsappAccountName,
         telegramAccountId: conversation.telegramAccountId,
         telegramAccountName: conversation.telegramAccountName,
+        instagramAccountId: conversation.instagramAccountId,
+        instagramAccountName: conversation.instagramAccountName,
         platform: conversation.platform || "line",
         lastMessage: conversation.lastMessage,
         lastMessageAt: conversation.lastMessageAt,
