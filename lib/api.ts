@@ -1101,7 +1101,7 @@ export const paymentStatusApi = {
 }
 
 // Greeting Message API
-export type GreetingChannelType = "line" | "facebook" | "whatsapp" | "telegram"
+export type GreetingChannelType = "line" | "facebook" | "instagram" | "whatsapp" | "telegram"
 
 export interface GreetingMessage {
   id: string
@@ -1117,6 +1117,8 @@ export interface GreetingMessage {
   wahaAccountName?: string
   telegramAccountId?: string
   telegramAccountName?: string
+  instagramAccountId?: string
+  instagramAccountName?: string
   messageText: string
   imageUrl?: string
   quickReplies: string[]
@@ -1136,6 +1138,7 @@ export const greetingMessageApi = {
     whatsappAccountId?: string
     wahaAccountId?: string
     telegramAccountId?: string
+    instagramAccountId?: string
     messageText: string
     imageUrl?: string
     quickReplies?: string[]
@@ -1164,6 +1167,7 @@ export const greetingMessageApi = {
       whatsappAccountId?: string
       wahaAccountId?: string
       telegramAccountId?: string
+      instagramAccountId?: string
     }
   ) =>
     request<GreetingMessage>(`/api/greeting-messages/${id}/clone`, {
